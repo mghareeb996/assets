@@ -389,7 +389,8 @@ var T = {
   sumExtra:["أكواد من غرفة تانية","Codes from another room"],
   sumUnknown:["أكواد مش مربوطة","Unlinked codes"],
   sumSaved:["اتسجل الجرد في الشيت","Stocktake saved to the sheet"],
-  sumNone:["مفيش","None"]
+  sumNone:["مفيش","None"],
+  notInRoom:["الكود مش في قائمة الغرفة — هيتحقق في الآخر","Not in the room list - will check at the end"]
 };
 var lang = localStorage.getItem("aa_lang") || "ar";
 function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
@@ -1394,7 +1395,7 @@ function startRoomScan(){
   api("search", { site: site, floor: floor, room: room, limit: 200 }).then(function(r){
     $("roomStart").disabled = false;
     $("roomStart").textContent = t("roomStart");
-    roomScan = { site: site, floor: floor, room: room, items: r.items, scanned: {}, extra: [], unknown: [] };
+    roomScan = { site: site, floor: floor, room: room, items: r.items, scanned: {}, pending: {}, extra: [], unknown: [] };
     startScan("room");
   }).catch(function(e){
     $("roomStart").disabled = false;
@@ -1419,18 +1420,11 @@ function roomHit(code){
     paintScanBar();
     return;
   }
+  if (roomScan.pending[code]) { sound("dup"); $("scanLast").textContent = t("notInRoom") + ": " + code; return; }
+  roomScan.pending[code] = 1;
   sound("err");
-  api("byCode", { code: code }).then(function(r){
-    if (r.found && r.record) {
-      roomScan.extra.push({ code: code, rec: r.record });
-      $("scanLast").textContent = t("wrongRoom") + ": " + (r.record.room || "—");
-      sound("dup");
-    } else {
-      roomScan.unknown.push(code);
-      $("scanLast").textContent = t("unknownCode") + ": " + code;
-    }
-    paintScanBar();
-  }).catch(function(){ roomScan.unknown.push(code); paintScanBar(); });
+  $("scanLast").textContent = t("notInRoom") + ": " + code;
+  paintScanBar();
 }
 function paintScanBar(){
   if (!roomScan) return;
@@ -1443,11 +1437,24 @@ function finishRoomScan(){
   stopScan();
   if (!roomScan) { setScreen("search"); return; }
   var codes = Object.keys(roomScan.scanned);
+  var pend = Object.keys(roomScan.pending || {});
   var body = { codes: codes.join(","), site: roomScan.site, floor: roomScan.floor, room: roomScan.room, by: who() };
   setScreen("sum");
   $("sumCard").innerHTML = '<h2>' + esc(t("sumH")) + '</h2><span class="spin"></span> ' + esc(t("loading"));
-  var save = codes.length ? api("inventory", null, body) : Promise.resolve({ saved: 0 });
-  save.then(function(r){
+  var step = Promise.resolve();
+  if (pend.length) {
+    step = api("byCodes", { codes: pend.join(",") }).then(function(r){
+      var map = {};
+      (r.items || []).forEach(function(rec){ map[String(rec.assetcode || "")] = rec; });
+      pend.forEach(function(c){
+        if (map[c]) roomScan.extra.push({ code: c, rec: map[c] });
+        else roomScan.unknown.push(c);
+      });
+    }).catch(function(){ pend.forEach(function(c){ roomScan.unknown.push(c); }); });
+  }
+  step.then(function(){
+    return codes.length ? api("inventory", null, body) : { saved: 0 };
+  }).then(function(r){
     roomSummaryHtml(r && r.saved);
   }).catch(function(e){
     roomSummaryHtml(null, e.message);
@@ -1461,7 +1468,7 @@ function roomSummaryHtml(saved, err){
     '<div class="stat"><span>' + esc(t("sumTotal")) + '</span><span class="n">' + total + "</span></div>" +
     '<div class="stat"><span>' + esc(t("sumRead")) + '</span><span class="n">' + read + "</span></div>" +
     '<div class="stat"><span>' + esc(t("sumMissing")) + '</span><span class="n">' + missing.length + "</span></div>";
-  if (saved !== null && saved !== undefined) html += '<div class="okmsg" style="margin-top:10px">' + esc(t("sumSaved")) + " (" + saved + ")</div>";
+  if (saved) html += '<div class="okmsg" style="margin-top:10px">' + esc(t("sumSaved")) + " (" + saved + ")</div>";
   if (err) html += '<div class="err" style="margin-top:10px">' + esc(err) + "</div>";
   if (missing.length) {
     html += '<h3>' + esc(t("sumMissing")) + "</h3>" + missing.map(function(d){
