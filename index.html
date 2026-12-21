@@ -1247,6 +1247,12 @@ $("langBtn").addEventListener("click", function(){
 });
 $("connBtn").addEventListener("click", function(){
   if (!cfg) { setScreen("setup"); return; }
+  if ($("connDot").className.indexOf("on") < 0) {
+    $("setupUrl").value = cfg.url + (cfg.key ? "?key=" + cfg.key : "");
+    $("setupWho").value = localStorage.getItem("aa_who") || "محمد";
+    setScreen("setup");
+    return;
+  }
   setConn(false);
   loadLists().then(function(){ setConn(true); }).catch(function(){ setConn(false); });
 });
