@@ -81,6 +81,20 @@ h2{font-size:15px;margin:0 0 10px;font-weight:700}
 h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
 .hidden{display:none!important}
 .small{font-size:12px}
+
+.label{width:60mm;height:30mm;border:1px dashed #ccc;border-radius:3mm;padding:2mm;display:flex;gap:2mm;align-items:center;break-inside:avoid;page-break-inside:avoid}
+.label img{width:24mm;height:24mm;image-rendering:pixelated}
+.label .t{font-size:8pt;font-weight:700;line-height:1.15;direction:ltr;text-align:left;unicode-bidi:plaintext}
+.label .m{font-size:6.5pt;color:#333;direction:ltr;text-align:left}
+.label .s{font-size:7.5pt;color:#000;direction:ltr;text-align:left}
+#labelSheet{display:flex;flex-wrap:wrap;gap:2mm}
+@media print{
+  header,.tabs,.noprint{display:none!important}
+  body{padding:0;background:#fff}
+  main{padding:0;max-width:none}
+  #labelSheet{gap:0}
+  .label{border:1px dotted #999}
+}
 </style>
 </head>
 <body>
@@ -121,6 +135,7 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
         <div class="field"><label class="f" id="lblStatus"></label><select id="fStatus"></select></div>
       </div>
       <button class="primary" id="searchBtn"></button>
+      <button class="ghost" id="labelsBtn" style="margin-top:8px"></button>
     </div>
     <div id="searchInfo" class="note" style="margin:0 2px 8px"></div>
     <div id="results"></div>
@@ -129,6 +144,29 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
   <!-- device -->
   <section class="screen" id="scr-device">
     <div id="deviceBody"></div>
+  </section>
+
+  <!-- qr -->
+  <section class="screen" id="scr-qr">
+    <div class="card" id="qrCard"></div>
+  </section>
+
+  <!-- labels -->
+  <section class="screen" id="scr-labels">
+    <div class="card noprint">
+      <h2 id="labelsH"></h2>
+      <div class="field"><label class="f" id="lblLabSite"></label><select id="labSite"></select></div>
+      <div class="row">
+        <div class="field"><label class="f" id="lblLabRoom"></label><input id="labRoom" list="dlRoom"></div>
+        <div class="field"><label class="f" id="lblLabCount"></label><input id="labCount" type="number" value="24" min="1" max="200"></div>
+      </div>
+      <div class="row">
+        <button class="ghost" id="labBuild"></button>
+        <button class="ghost" id="labPrint"></button>
+      </div>
+      <p class="note" id="labInfo"></p>
+    </div>
+    <div id="labelSheet"></div>
   </section>
 
   <!-- add -->
@@ -179,6 +217,7 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
 <datalist id="dlRoom"></datalist>
 <datalist id="dlDept"></datalist>
 
+<script src="qr.js"></script>
 <script>
 "use strict";
 var T = {
@@ -214,7 +253,16 @@ var T = {
   unauthorized:["اللينك أو المفتاح غلط","Wrong link or key"],
   invalid:["قيمة مش مسموحة","Value not allowed"],
   netErr:["النت فصل أو السيرفر اتأخر. جرّب تاني.","Network error or timeout. Try again."],
-  saveFailed:["الحفظ فشل","Save failed"]
+  saveFailed:["الحفظ فشل","Save failed"],
+  qrDevice:["QR الجهاز","Device QR"], qrRoom:["QR الغرفة","Room QR"],
+  print:["طباعة","Print"], labels:["ملصقات QR","QR labels"],
+  labelsH:["ملصقات QR للطباعة","Printable QR labels"],
+  labSite:["الموقع","Site"], labRoom:["الغرفة (اختياري)","Room (optional)"],
+  labCount:["عدد الملصقات","Label count"], build:["اعمل الملصقات","Build labels"],
+  noRoom:["الجهاز ده مش متسجل له غرفة","This device has no room recorded"],
+  qrHelp:["امسح الكود ده بكاميرا الموبايل يفتح الجهاز على طول","Scan this with the phone camera to open the device"],
+  roomHelp:["امسح الكود ده يفتح كل أجهزة الغرفة","Scan this to open every device in the room"],
+  built:["ملصق جاهز","labels ready"]
 };
 var lang = localStorage.getItem("aa_lang") || "ar";
 function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
@@ -286,7 +334,7 @@ function api(action, params, body){
 
 /* ---------- ui ---------- */
 function setScreen(name){
-  ["setup","search","device","add","stats"].forEach(function(n){
+  ["setup","search","device","add","stats","qr","labels"].forEach(function(n){
     $("scr-" + n).classList.toggle("on", n === name);
   });
   Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
@@ -328,6 +376,13 @@ function applyLang(){
   $("statsStatusH").textContent = t("byStatus");
   $("statsSiteH").textContent = t("bySite");
   $("statsMissingH").textContent = t("missing");
+  $("labelsBtn").textContent = t("labels");
+  $("labelsH").textContent = t("labelsH");
+  $("lblLabSite").textContent = t("labSite");
+  $("lblLabRoom").textContent = t("labRoom");
+  $("lblLabCount").textContent = t("labCount");
+  $("labBuild").textContent = t("build");
+  $("labPrint").textContent = t("print");
   if (current) renderDevice(current);
   if (results.length) renderResults();
 }
@@ -503,6 +558,9 @@ function renderDevice(r){
     fieldRow(t("dept"), d.dept) + fieldRow(t("receiver"), d.receiver) + fieldRow(t("comment"), d.comment) +
     "</div>" +
     '<div class="card"><h2>' + esc(t("history")) + "</h2>" + historyHtml(r.history) + "</div>" +
+    '<div class="card"><h2>' + esc(t("qrDevice")) + "</h2>" +
+      '<div class="row"><button class="ghost" id="devQr">' + esc(t("qrDevice")) + '</button>' +
+      '<button class="ghost" id="roomQr">' + esc(t("qrRoom")) + "</button></div></div>" +
     '<div class="card" id="editCard"><h2>' + esc(t("edit")) + "</h2>" +
       '<div class="row"><div class="field"><label class="f">' + esc(t("status")) + '</label><select id="eStatus"></select></div>' +
       '<div class="field"><label class="f">' + esc(t("inout")) + '</label><select id="eInout"></select></div></div>' +
@@ -528,6 +586,15 @@ function renderDevice(r){
   $("eDept").value = d.dept || "";
   $("eReceiver").value = d.receiver || "";
   $("eComment").value = d.comment || "";
+  var dq = $("devQr");
+  if (dq) dq.addEventListener("click", function(){
+    showQr(t("qrDevice"), t("qrHelp"), deviceLink(d.serial), [t("serial"), d.serial]);
+  });
+  var rq = $("roomQr");
+  if (rq) rq.addEventListener("click", function(){
+    if (!d.room) { showQr(t("qrRoom"), t("noRoom"), roomLink(d.site, ""), [t("site"), d.site]); return; }
+    showQr(t("qrRoom"), t("roomHelp"), roomLink(d.site, d.room), [t("room"), (d.site || "") + " / " + d.room]);
+  });
   $("saveBtn").addEventListener("click", function(){
     var body = {
       row: d.row,
@@ -626,7 +693,112 @@ function loadStats(){
   });
 }
 
+/* ---------- QR ---------- */
+function baseUrl(){
+  return location.origin + location.pathname.replace(/index\.html$/, "");
+}
+function deviceLink(serial){ return baseUrl() + "#d=" + encodeURIComponent(serial || ""); }
+function roomLink(site, room){ return baseUrl() + "#r=" + encodeURIComponent((site || "") + "|" + (room || "")); }
+function qrDataUrl(text, px){
+  var q = qrcode(0, "M");
+  q.addData(text);
+  q.make();
+  var n = q.getModuleCount();
+  var quiet = 4;
+  var scale = Math.max(2, Math.floor((px || 240) / (n + quiet * 2)));
+  var size = (n + quiet * 2) * scale;
+  var c = document.createElement("canvas");
+  c.width = c.height = size;
+  var ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "#000000";
+  for (var r = 0; r < n; r++) {
+    for (var col = 0; col < n; col++) {
+      if (q.isDark(r, col)) ctx.fillRect((col + quiet) * scale, (r + quiet) * scale, scale, scale);
+    }
+  }
+  return c.toDataURL("image/png");
+}
+function showQr(title, help, text, sub){
+  var img = qrDataUrl(text, 320);
+  $("qrCard").innerHTML = '<h2>' + esc(title) + "</h2>" +
+    '<div style="text-align:center;margin:10px 0"><img src="' + img + '" style="width:min(70vw,260px);image-rendering:pixelated"></div>' +
+    '<p class="note" style="text-align:center">' + esc(help) + "</p>" +
+    (sub ? '<div class="kv"><span class="k">' + esc(sub[0]) + '</span><span class="v ltr">' + esc(sub[1]) + "</span></div>" : "") +
+    '<div class="row" style="margin-top:12px">' +
+      '<button class="ghost" id="qrBack">' + esc(t("cancel")) + "</button>" +
+      '<button class="ghost" id="qrPrint">' + esc(t("print")) + "</button>" +
+    "</div>";
+  setScreen("qr");
+  $("qrBack").addEventListener("click", function(){ setScreen(current ? "device" : "search"); });
+  $("qrPrint").addEventListener("click", function(){
+    var w = window.open("", "_blank");
+    if (!w) { window.print(); return; }
+    w.document.write('<html><head><title>QR</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh"><img src="' + img + '" style="width:60mm"></body></html>');
+    w.document.close();
+    w.focus();
+    setTimeout(function(){ w.print(); }, 300);
+  });
+}
+
+/* ---------- labels ---------- */
+function buildLabels(){
+  var site = $("labSite").value;
+  var room = $("labRoom").value.trim();
+  var count = Math.max(1, Math.min(200, Number($("labCount").value) || 24));
+  if (!site) { $("labInfo").textContent = t("labSite"); return; }
+  $("labInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("search", { site: site, room: room, limit: count }).then(function(r){
+    var html = r.items.map(function(d){
+      var link = d.serial ? deviceLink(d.serial) : roomLink(d.site, d.room);
+      var img = qrDataUrl(link, 200);
+      return '<div class="label"><img src="' + img + '" alt="">' +
+        '<div><div class="s">' + esc(d.serial || "—") + "</div>" +
+        '<div class="t">' + esc([d.type, d.model].filter(Boolean).join(" ")) + "</div>" +
+        '<div class="m">' + esc([d.site, d.room].filter(Boolean).join(" / ")) + "</div></div></div>";
+    }).join("");
+    $("labelSheet").innerHTML = html || '<p class="note">' + esc(t("noResults")) + "</p>";
+    $("labInfo").textContent = r.returned + " " + t("built");
+  }).catch(function(e){ $("labInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+}
+
+/* ---------- deep links ---------- */
+function openBySerial(serial){
+  setScreen("search");
+  $("searchInfo").innerHTML = '<span class="spin"></span> ' + esc(t("searching"));
+  api("bySerial", { serial: serial }).then(function(r){
+    if (r.exact && r.exact.length === 1) { openDevice(r.exact[0].row); return; }
+    if (r.exact && r.exact.length > 1) { results = r.exact; renderResults(); $("searchInfo").textContent = r.exact.length + " " + t("results"); return; }
+    $("q").value = String(serial || "").toUpperCase();
+    doSearch();
+  }).catch(function(e){ $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+}
+function openRoom(site, room){
+  setScreen("search");
+  $("q").value = "";
+  if (site) $("fSite").value = site;
+  $("searchInfo").innerHTML = '<span class="spin"></span> ' + esc(t("searching"));
+  api("search", { site: site, room: room, limit: 100 }).then(function(r){
+    results = r.items; renderResults();
+    $("searchInfo").textContent = (site || "") + (room ? " / " + room : "") + " · " + r.total + " " + t("results");
+    setConn(true);
+  }).catch(function(e){ $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+}
+function handleHash(){
+  var h = location.hash || "";
+  if (h.indexOf("#d=") === 0) { openBySerial(decodeURIComponent(h.slice(3))); return true; }
+  if (h.indexOf("#r=") === 0) {
+    var parts = decodeURIComponent(h.slice(3)).split("|");
+    openRoom(parts[0] || "", parts[1] || "");
+    return true;
+  }
+  return false;
+}
+window.addEventListener("hashchange", function(){ handleHash(); });
+
 /* ---------- nav ---------- */
+
 Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
   b.addEventListener("click", function(){
     var tab = b.getAttribute("data-tab");
@@ -634,6 +806,12 @@ Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function
     if (tab === "stats") loadStats();
   });
 });
+$("labelsBtn").addEventListener("click", function(){
+  setScreen("labels");
+  if (lists) { fillSelect($("labSite"), lists.site, false); if ($("fSite").value) $("labSite").value = $("fSite").value; }
+});
+$("labBuild").addEventListener("click", buildLabels);
+$("labPrint").addEventListener("click", function(){ window.print(); });
 $("langBtn").addEventListener("click", function(){
   lang = lang === "ar" ? "en" : "ar";
   localStorage.setItem("aa_lang", lang);
@@ -646,6 +824,7 @@ $("connBtn").addEventListener("click", function(){
 });
 
 boot();
+handleHash();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
 }
