@@ -121,6 +121,8 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
       </div>
       <button class="primary" id="setupBtn">اتصال</button>
       <p class="note" id="setupMsg" style="margin-top:10px"></p>
+      <button class="ghost" id="refreshApp" style="margin-top:10px"></button>
+      <p class="note" id="appVer" style="margin-top:8px;text-align:center"></p>
     </div>
   </section>
 
@@ -140,6 +142,10 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
       <button class="ghost" id="labelsBtn" style="margin-top:8px"></button>
     </div>
     <div id="searchInfo" class="note" style="margin:0 2px 8px"></div>
+    <div id="connHelp" class="hidden" style="margin:0 0 10px">
+      <p class="note" id="connHelpMsg" style="margin:0 0 6px"></p>
+      <button class="ghost" id="refreshApp2"></button>
+    </div>
     <div id="results"></div>
   </section>
 
@@ -396,13 +402,15 @@ var T = {
   invWho:["مين بيعمل الجرد","Who is doing the stocktake"],
   invNew:["اسم جديد…","New name…"],
   invNamePh:["اكتب الاسم","Type the name"],
-  invNameNeeded:["اكتب الاسم الأول","Type the name first"]
+  invNameNeeded:["اكتب الاسم الأول","Type the name first"],
+  refreshApp:["حدّث التطبيق (مسح الكاش)","Refresh the app (clear cache)"],
+  connHelpMsg:["لو الكلام ده بيتكرر، اضغط الزرار ده عشان تجيب أحدث نسخة من التطبيق.","If this keeps happening, tap this to load the newest version of the app."]
 };
 var lang = localStorage.getItem("aa_lang") || "ar";
 function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
-var cfg = null, lists = null, current = null, results = [];
+var cfg = null, lists = null, current = null, results = [], connFails = 0;
 var $ = function(id){ return document.getElementById(id); };
 
 /* ---------- api ---------- */
@@ -528,6 +536,10 @@ function applyLang(){
   $("roomStart").textContent = t("roomStart");
   $("lblInvWho").textContent = t("invWho");
   $("invNewName").placeholder = t("invNamePh");
+  $("refreshApp").textContent = t("refreshApp");
+  $("refreshApp2").textContent = t("refreshApp");
+  $("connHelpMsg").textContent = t("connHelpMsg");
+  $("appVer").textContent = "الإصدار " + APP_V;
   paintInvWho();
   $("scanDone").textContent = t("scanDone");
   $("scanH").textContent = t("scanH");
@@ -579,7 +591,9 @@ function boot(){
   setScreen("search");
   loadLists().then(function(){ setConn(true); }).catch(function(e){
     setConn(false);
+    connFails++;
     $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+    if (connFails >= 2) $("connHelp").classList.remove("hidden");
   });
 }
 $("setupBtn").addEventListener("click", function(){
@@ -611,6 +625,8 @@ function loadLists(){
     } catch(e){}
   }
   return api("lists").then(function(r){
+    connFails = 0;
+    $("connHelp").classList.add("hidden");
     lists = r.lists;
     localStorage.setItem("aa_lists", JSON.stringify({ at: Date.now(), lists: lists }));
     paintLists();
@@ -1006,6 +1022,23 @@ function handleHash(){
   return false;
 }
 window.addEventListener("hashchange", function(){ handleHash(); });
+
+var APP_V = "v10";
+function hardRefresh(){
+  var go = function(){ location.reload(); };
+  try {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(rs){
+        return Promise.all(rs.map(function(r){ return r.unregister(); }));
+      }).then(function(){ return caches.keys(); }).then(function(ks){
+        return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+      }).then(function(){ setTimeout(go, 300); }).catch(go);
+      setTimeout(go, 2500);
+      return;
+    }
+  } catch (e) {}
+  go();
+}
 
 /* ---------- sound ---------- */
 var audioCtx = null;
@@ -1565,6 +1598,8 @@ $("scanBtn").addEventListener("click", openPick);
 $("pickGo").addEventListener("click", function(){ loadPick(false); });
 $("roomScanBtn").addEventListener("click", openRoomScan);
 $("roomStart").addEventListener("click", startRoomScan);
+$("refreshApp").addEventListener("click", hardRefresh);
+$("refreshApp2").addEventListener("click", hardRefresh);
 $("invWho").addEventListener("change", function(){
   var isNew = $("invWho").value === "__new";
   $("invNewWrap").classList.toggle("hidden", !isNew);
