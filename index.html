@@ -114,7 +114,7 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
   <section class="screen" id="scr-search">
     <div class="card">
       <div class="field">
-        <input id="q" autocomplete="off" enterkeyhint="search">
+        <input id="q" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" style="text-transform:uppercase;letter-spacing:.4px">
       </div>
       <div class="row">
         <div class="field"><label class="f" id="lblSite"></label><select id="fSite"></select></div>
@@ -255,26 +255,32 @@ function errText(e){
   if (msg.indexOf("invalid_") === 0 || msg.indexOf("invalid_") > 0) return t("invalid") + " (" + msg.split(":").pop() + ")";
   return msg || t("netErr");
 }
+function jsonp(url, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var name = "cb_" + Math.random().toString(36).slice(2);
+    var script = document.createElement("script");
+    var done = false;
+    var timer = setTimeout(function(){ if (!done) { done = true; cleanup(); reject(new Error("timeout")); } }, timeoutMs || 30000);
+    function cleanup(){
+      clearTimeout(timer);
+      try { delete window[name]; } catch (e) { window[name] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[name] = function(data){ if (done) return; done = true; cleanup(); resolve(data); };
+    script.onerror = function(){ if (done) return; done = true; cleanup(); reject(new Error("network")); };
+    script.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "callback=" + name;
+    document.head.appendChild(script);
+  });
+}
 function api(action, params, body){
-  var url = apiUrl(action, params);
-  var ctrl = new AbortController();
-  var timer = setTimeout(function(){ ctrl.abort(); }, 25000);
-  var opts = { redirect:"follow", signal: ctrl.signal, cache:"no-store" };
-  if (body) {
-    var payload = Object.assign({ action: action, key: cfg.key }, body);
-    opts.method = "POST";
-    opts.headers = { "Content-Type": "text/plain;charset=utf-8" };
-    opts.body = JSON.stringify(payload);
-  }
-  return fetch(url, opts).then(function(r){ return r.text(); }).then(function(txt){
-    clearTimeout(timer);
-    var data;
-    try { data = JSON.parse(txt); } catch (e) { throw new Error(t("netErr")); }
+  var merged = Object.assign({}, params || {}, body || {});
+  var url = apiUrl(action, merged);
+  return jsonp(url, 30000).then(function(data){
+    if (!data || typeof data !== "object") throw new Error(t("netErr"));
     if (!data.ok) throw new Error(data.error || "error");
     return data;
   }).catch(function(e){
-    clearTimeout(timer);
-    throw new Error(e && e.name === "AbortError" ? t("netErr") : errText(e));
+    throw new Error(e && (e.message === "timeout" || e.message === "network") ? t("netErr") : errText(e));
   });
 }
 
@@ -446,6 +452,15 @@ function doSearch(){
 }
 $("searchBtn").addEventListener("click", doSearch);
 $("q").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
+$("q").addEventListener("input", function(e){
+  var el = e.target;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9 \-_.\/]/g, "");
+  if (v !== el.value) {
+    var pos = el.selectionStart;
+    el.value = v;
+    try { el.setSelectionRange(pos, pos); } catch (err) {}
+  }
+});
 
 /* ---------- device ---------- */
 function openDevice(row){

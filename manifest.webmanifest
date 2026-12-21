@@ -1,7 +1,7 @@
 {
   "name": "الأصول",
   "short_name": "الأصول",
-  "description": "تطبيق أصول MTS",
+  "description": "تطبيق إدارة الأصول",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
