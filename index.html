@@ -200,6 +200,8 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
         <div class="field"><label class="f" id="lblRoomFloor"></label><input id="roomFloor" list="dlFloor" autocomplete="off"></div>
       </div>
       <div class="field"><label class="f" id="lblRoomRoom"></label><input id="roomRoom" list="dlRoom" autocomplete="off"></div>
+      <div class="field"><label class="f" id="lblInvWho"></label><select id="invWho"></select></div>
+      <div class="field hidden" id="invNewWrap"><input id="invNewName" autocomplete="off" placeholder=""></div>
       <button class="primary" id="roomStart"></button>
     </div>
   </section>
@@ -390,7 +392,11 @@ var T = {
   sumUnknown:["أكواد مش مربوطة","Unlinked codes"],
   sumSaved:["اتسجل الجرد في الشيت","Stocktake saved to the sheet"],
   sumNone:["مفيش","None"],
-  notInRoom:["الكود مش في قائمة الغرفة — هيتحقق في الآخر","Not in the room list - will check at the end"]
+  notInRoom:["الكود مش في قائمة الغرفة — هيتحقق في الآخر","Not in the room list - will check at the end"],
+  invWho:["مين بيعمل الجرد","Who is doing the stocktake"],
+  invNew:["اسم جديد…","New name…"],
+  invNamePh:["اكتب الاسم","Type the name"],
+  invNameNeeded:["اكتب الاسم الأول","Type the name first"]
 };
 var lang = localStorage.getItem("aa_lang") || "ar";
 function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
@@ -520,6 +526,9 @@ function applyLang(){
   $("lblRoomFloor").textContent = t("pickFloor");
   $("lblRoomRoom").textContent = t("room");
   $("roomStart").textContent = t("roomStart");
+  $("lblInvWho").textContent = t("invWho");
+  $("invNewName").placeholder = t("invNamePh");
+  paintInvWho();
   $("scanDone").textContent = t("scanDone");
   $("scanH").textContent = t("scanH");
   $("scanClose").textContent = t("cancel");
@@ -1384,21 +1393,67 @@ function assignCode(row, code){
 }
 
 /* ---------- room stocktake ---------- */
+var INV_DEFAULT_NAME = "Mohamed Ghareeb";
+function invNames(){
+  var raw = localStorage.getItem("aa_inv_names");
+  var list = [];
+  try { list = raw ? JSON.parse(raw) : []; } catch (e) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  if (list.indexOf(INV_DEFAULT_NAME) < 0) list.unshift(INV_DEFAULT_NAME);
+  return list;
+}
+function saveInvName(name){
+  name = String(name || "").replace(/\s+/g, " ").trim();
+  if (!name) return "";
+  var list = invNames();
+  var found = false;
+  for (var i = 0; i < list.length; i++) { if (list[i].toUpperCase() === name.toUpperCase()) { found = true; name = list[i]; break; } }
+  if (!found) list.push(name);
+  localStorage.setItem("aa_inv_names", JSON.stringify(list));
+  localStorage.setItem("aa_inv_name", name);
+  return name;
+}
+function paintInvWho(){
+  var sel = $("invWho");
+  if (!sel) return;
+  var list = invNames();
+  var cur = localStorage.getItem("aa_inv_name") || INV_DEFAULT_NAME;
+  var html = list.map(function(n){ return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
+  html += '<option value="__new">' + esc(t("invNew")) + "</option>";
+  sel.innerHTML = html;
+  sel.value = list.indexOf(cur) >= 0 ? cur : INV_DEFAULT_NAME;
+  $("invNewWrap").classList.add("hidden");
+}
+function invWhoValue(){
+  var v = $("invWho").value;
+  if (v === "__new") {
+    var typed = saveInvName($("invNewName").value);
+    if (!typed) return "";
+    paintInvWho();
+    $("invWho").value = typed;
+    return typed;
+  }
+  localStorage.setItem("aa_inv_name", v);
+  return v;
+}
 function openRoomScan(){
   setScreen("room");
+  paintInvWho();
   if (lists) fillSelect($("roomSite"), lists.site, true, t("all"));
   if (pickCtx && pickCtx.site) { $("roomSite").value = pickCtx.site; $("roomRoom").value = pickCtx.room || ""; $("roomFloor").value = pickCtx.floor || ""; }
 }
 function startRoomScan(){
   var site = $("roomSite").value, floor = $("roomFloor").value.trim(), room = $("roomRoom").value.trim();
   if (!site && !room) { $("roomRoom").focus(); return; }
+  var invName = invWhoValue();
+  if (!invName) { $("invNewName").focus(); $("roomHint").innerHTML = '<div class="err">' + esc(t("invNameNeeded")) + "</div>"; return; }
   unlockAudio();
   $("roomStart").disabled = true;
   $("roomStart").textContent = t("loading");
   api("search", { site: site, floor: floor, room: room, limit: 200 }).then(function(r){
     $("roomStart").disabled = false;
     $("roomStart").textContent = t("roomStart");
-    roomScan = { site: site, floor: floor, room: room, items: r.items, scanned: {}, pending: {}, extra: [], unknown: [] };
+    roomScan = { site: site, floor: floor, room: room, by: invName, items: r.items, scanned: {}, pending: {}, extra: [], unknown: [] };
     startScan("room");
   }).catch(function(e){
     $("roomStart").disabled = false;
@@ -1441,7 +1496,7 @@ function finishRoomScan(){
   if (!roomScan) { setScreen("search"); return; }
   var codes = Object.keys(roomScan.scanned);
   var pend = Object.keys(roomScan.pending || {});
-  var body = { codes: codes.join(","), site: roomScan.site, floor: roomScan.floor, room: roomScan.room, by: who() };
+  var body = { codes: codes.join(","), site: roomScan.site, floor: roomScan.floor, room: roomScan.room, by: roomScan.by || who() };
   setScreen("sum");
   $("sumCard").innerHTML = '<h2>' + esc(t("sumH")) + '</h2><span class="spin"></span> ' + esc(t("loading"));
   var step = Promise.resolve();
@@ -1510,6 +1565,11 @@ $("scanBtn").addEventListener("click", openPick);
 $("pickGo").addEventListener("click", function(){ loadPick(false); });
 $("roomScanBtn").addEventListener("click", openRoomScan);
 $("roomStart").addEventListener("click", startRoomScan);
+$("invWho").addEventListener("change", function(){
+  var isNew = $("invWho").value === "__new";
+  $("invNewWrap").classList.toggle("hidden", !isNew);
+  if (isNew) { $("invNewName").value = ""; $("invNewName").focus(); }
+});
 $("scanDone").addEventListener("click", finishRoomScan);
 $("pickOld").addEventListener("click", function(){ startScan("code"); });
 $("pickRoom").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); loadPick(false); } });
