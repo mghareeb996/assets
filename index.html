@@ -462,10 +462,10 @@ function jsonp(url, timeoutMs){
     document.head.appendChild(script);
   });
 }
-function api(action, params, body){
+function api(action, params, body, timeoutMs){
   var merged = Object.assign({}, params || {}, body || {});
   var url = apiUrl(action, merged);
-  return jsonp(url, 30000).then(function(data){
+  return jsonp(url, timeoutMs || 45000).then(function(data){
     if (!data || typeof data !== "object") throw new Error(t("netErr"));
     if (!data.ok) throw new Error(data.error || "error");
     return data;
@@ -589,12 +589,13 @@ function boot(){
   $("setupUrl").value = cfg.url + (cfg.key ? "?key=" + cfg.key : "");
   $("setupWho").value = localStorage.getItem("aa_who") || "محمد";
   setScreen("search");
-  loadLists().then(function(){ setConn(true); }).catch(function(e){
+  api("ping", null, null, 45000).then(function(){ setConn(true); }).catch(function(e){
     setConn(false);
     connFails++;
     $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
     if (connFails >= 2) $("connHelp").classList.remove("hidden");
   });
+  loadLists().then(function(){ setConn(true); }).catch(function(){ /* lists can be slow; search still works */ });
 }
 $("setupBtn").addEventListener("click", function(){
   var parsed = parseLink($("setupUrl").value);
@@ -603,13 +604,14 @@ $("setupBtn").addEventListener("click", function(){
   msg.innerHTML = '<span class="spin"></span> ' + esc(t("connecting"));
   var who = ($("setupWho").value || "محمد").trim();
   var tmp = cfg; cfg = parsed;
-  api("ping").then(function(r){
+  api("ping", null, null, 45000).then(function(r){
     saveCfg(parsed);
     localStorage.setItem("aa_who", who);
+    setConn(true);
     msg.innerHTML = '<div class="okmsg">' + esc(t("connected")) + " · " + r.rows + "</div>";
     setScreen("search");
-    return loadLists();
-  }).then(function(){ setConn(true); }).catch(function(e){
+    loadLists().then(function(){ setConn(true); }).catch(function(){});
+  }).catch(function(e){
     cfg = tmp;
     msg.innerHTML = '<div class="err">' + esc(e.message) + "</div>";
   });
@@ -624,7 +626,7 @@ function loadLists(){
       if (o && o.lists && (Date.now() - o.at) < 12 * 3600 * 1000) { lists = o.lists; paintLists(); }
     } catch(e){}
   }
-  return api("lists").then(function(r){
+  return api("lists", null, null, 60000).then(function(r){
     connFails = 0;
     $("connHelp").classList.add("hidden");
     lists = r.lists;
@@ -1023,7 +1025,7 @@ function handleHash(){
 }
 window.addEventListener("hashchange", function(){ handleHash(); });
 
-var APP_V = "v10";
+var APP_V = "v11";
 function hardRefresh(){
   var go = function(){ location.reload(); };
   try {
@@ -1642,7 +1644,7 @@ $("connBtn").addEventListener("click", function(){
     return;
   }
   setConn(false);
-  loadLists().then(function(){ setConn(true); }).catch(function(){ setConn(false); });
+  api("ping", null, null, 45000).then(function(){ setConn(true); loadLists().catch(function(){}); }).catch(function(){ setConn(false); });
 });
 
 boot();
