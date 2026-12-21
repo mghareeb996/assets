@@ -170,6 +170,25 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
     <div id="labelSheet"></div>
   </section>
 
+  <!-- pick room + devices -->
+  <section class="screen" id="scr-pick">
+    <div class="card">
+      <h2 id="pickH"></h2>
+      <p class="note" id="pickHint"></p>
+      <div class="row">
+        <div class="field"><label class="f" id="lblPickSite"></label><select id="pickSite"></select></div>
+        <div class="field"><label class="f" id="lblPickFloor"></label><input id="pickFloor" list="dlFloor" autocomplete="off"></div>
+      </div>
+      <div class="field"><label class="f" id="lblPickRoom"></label><input id="pickRoom" list="dlRoom" autocomplete="off"></div>
+      <button class="primary" id="pickGo"></button>
+      <div class="field" style="margin-top:10px"><label class="f" id="lblPickFind"></label><input id="pickFind" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></div>
+      <button class="ghost" id="pickFindBtn"></button>
+      <button class="ghost" id="pickOld" style="margin-top:8px"></button>
+    </div>
+    <div id="pickInfo" class="note" style="margin:0 2px 8px"></div>
+    <div id="pickList"></div>
+  </section>
+
   <!-- scan -->
   <section class="screen" id="scr-scan">
     <div class="card">
@@ -303,7 +322,31 @@ var T = {
   link:["اربط","Link"], linked:["اتربط","Linked"],
   codeLinkedTo:["الكود ده مربوط بالفعل بجهاز تاني","This code is already linked to another device"],
   deviceHasCode:["الجهاز ده عنده كود تاني","This device already has a different code"],
-  searchDevice:["دوّر على الجهاز","Find the device"]
+  searchDevice:["دوّر على الجهاز","Find the device"],
+  assetCode:["كود الأصل","Asset code"], scanAssign:["امسح كود الجهاز","Scan the device code"],
+  scanAssignH:["امسح كود الملصق","Scan the label code"],
+  pickH:["ربط الأكواد بالأجهزة","Link codes to devices"],
+  pickHint:["اختار الموقع والغرفة، وبعدين دوس على الجهاز اللي قدامك وامسح الكود. الأجهزة اللي عليها كود معلّمة.","Pick the site and room, then tap the device in front of you and scan its code. Devices that already have a code are marked."],
+  pickSite:["الموقع","Site"], pickRoom:["الغرفة","Room"],
+  pickGo:["اعرض أجهزة الغرفة","Show the room devices"],
+  pickOld:["عندي كود مش مربوط — امسحه الأول","I have an unlinked code - scan it first"],
+  devicesCount:["جهاز","devices"], haveCode:["عليهم كود","with a code"], noCode:["من غير كود","without a code"],
+  noCodeYet:["من غير كود","no code"], assigned:["اتربط","Linked"],
+  backToList:["رجوع لقائمة الغرفة","Back to the room list"],
+  replaceQ:["الجهاز ده عليه كود بالفعل. تستبدله؟","This device already has a code. Replace it?"],
+  replaceBtn:["استبدل","Replace"],
+  pickEmpty:["مفيش أجهزة في الغرفة دي","No devices in this room"],
+  pickNeed:["اختار الموقع أو اكتب الغرفة الأول","Pick a site or type a room first"],
+  pickFloor:["الدور (اختياري)","Floor (optional)"],
+  pickFind:["الجهاز مش في القائمة؟ دوّر عليه","Not in the list? Find the device"],
+  pickFindBtn:["دوّر على أي جهاز","Find any device"],
+  moveHere:["انقله للغرفة دي","Move it here"],
+  moveBtn:["انقله للغرفة دي","Move it here"],
+  keepBtn:["سيبه زي ما هو","Leave it"],
+  assetMoveH:["موقع الجهاز","Device location"],
+  moved:["اتنقل","Moved"],
+  roomChangedQ:["الجهاز ده مسجل في {r} — تحب تنقله هنا؟","This device is recorded in {r} - move it here?"],
+  noFloor:["من غير دور","No floor"]
 };
 var lang = localStorage.getItem("aa_lang") || "ar";
 function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
@@ -376,7 +419,7 @@ function api(action, params, body){
 /* ---------- ui ---------- */
 function setScreen(name){
   if (typeof scanState !== "undefined" && name !== "scan") { try { stopScan(); } catch (e) {} }
-  ["setup","search","device","add","stats","qr","labels","scan","link"].forEach(function(n){
+  ["setup","search","device","add","stats","qr","labels","pick","scan","link"].forEach(function(n){
     $("scr-" + n).classList.toggle("on", n === name);
   });
   Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
@@ -428,6 +471,16 @@ function applyLang(){
   $("scanBtn").textContent = t("scan");
   $("scanH").textContent = t("scanH");
   $("scanClose").textContent = t("cancel");
+  $("pickH").textContent = t("pickH");
+  $("pickHint").textContent = t("pickHint");
+  $("lblPickSite").textContent = t("pickSite");
+  $("lblPickRoom").textContent = t("pickRoom");
+  $("pickGo").textContent = t("pickGo");
+  $("pickOld").textContent = t("pickOld");
+  $("lblPickFloor").textContent = t("pickFloor");
+  $("lblPickFind").textContent = t("pickFind");
+  $("pickFindBtn").textContent = t("pickFindBtn");
+  if (scanMode !== undefined) paintScanHeader();
   $("linkH").textContent = t("linkH");
   $("linkCodeLbl").textContent = t("linkCodeLbl");
   $("linkHint").textContent = t("linkHint");
@@ -511,6 +564,7 @@ function paintLists(){
   fillSelect($("aSite"), lists.site, false);
   fillSelect($("aStatus"), lists.status, false);
   fillSelect($("aInout"), lists.inout, false);
+  fillSelect($("pickSite"), lists.site, true, t("all"));
   fillDatalist($("dlFloor"), lists.floor);
   fillDatalist($("dlRoom"), lists.room);
   fillDatalist($("dlDept"), lists.dept);
@@ -537,6 +591,7 @@ function itemHtml(d){
     "</div></div>";
 }
 function renderResults(){
+  deviceFromPick = false;
   $("results").innerHTML = results.map(itemHtml).join("");
   Array.prototype.forEach.call($("results").querySelectorAll(".item"), function(el){
     el.addEventListener("click", function(){ openDevice(Number(el.getAttribute("data-row"))); });
@@ -600,13 +655,25 @@ function historyHtml(items){
 }
 function renderDevice(r){
   var d = r.record;
-  var html = '<div class="card">' +
+  var html = (pickCtx && (pickCtx.site || pickCtx.room)
+    ? '<button class="ghost" id="backPick" style="margin-bottom:10px">' + esc(t("backToList")) + "</button>" : "") +
+    '<div class="card">' +
     '<h2>' + esc([d.type, d.model].filter(Boolean).join(" · ")) + "</h2>" +
     '<div class="chips">' + statusChip(d.status || "—") + '<span class="chip grey">' + esc(d.inout || "—") + "</span></div>" +
     fieldRow(t("serial"), d.serial, true) +
     fieldRow(t("site"), d.site) + fieldRow(t("floor"), d.floor) + fieldRow(t("room"), d.room) +
     fieldRow(t("dept"), d.dept) + fieldRow(t("receiver"), d.receiver) + fieldRow(t("comment"), d.comment) +
     "</div>" +
+    '<div class="card"><h2>' + esc(t("assetCode")) + "</h2>" +
+      '<div class="kv"><span class="k">' + esc(t("assetCode")) + '</span><span class="v ltr">' + esc(d.assetcode || "—") + "</span></div>" +
+      '<div id="assignMsg"></div>' +
+      '<button class="primary" id="assignBtn" style="margin-top:10px">' + esc(t("scanAssign")) + "</button></div>" +
+    '<div class="card"><h2>' + esc(t("assetMoveH")) + "</h2>" +
+      '<div class="row"><div class="field"><label class="f">' + esc(t("site")) + '</label><select id="mvSite"></select></div>' +
+      '<div class="field"><label class="f">' + esc(t("floor")) + '</label><input id="mvFloor" list="dlFloor"></div></div>' +
+      '<div class="field"><label class="f">' + esc(t("room")) + '</label><input id="mvRoom" list="dlRoom"></div>' +
+      '<div id="mvMsg"></div>' +
+      '<button class="primary" id="moveBtn">' + esc(t("moveBtn")) + "</button></div>" +
     '<div class="card"><h2>' + esc(t("history")) + "</h2>" + historyHtml(r.history) + "</div>" +
     '<div class="card"><h2>' + esc(t("qrDevice")) + "</h2>" +
       '<div class="row"><button class="ghost" id="devQr">' + esc(t("qrDevice")) + '</button>' +
@@ -628,6 +695,22 @@ function renderDevice(r){
   fillSelect($("eStatus"), lists ? lists.status : [], false);
   fillSelect($("eInout"), lists ? lists.inout : [], false);
   fillSelect($("eSite"), lists ? lists.site : [], false);
+  var ms = $("mvSite");
+  if (ms) {
+    fillSelect(ms, lists ? lists.site : [], false);
+    ms.value = (pickCtx && pickCtx.site) || d.site || "";
+    $("mvFloor").value = (pickCtx && pickCtx.floor) || d.floor || "";
+    $("mvRoom").value = (pickCtx && pickCtx.room) || d.room || "";
+    $("moveBtn").addEventListener("click", function(){
+      var target = { site: $("mvSite").value, floor: $("mvFloor").value.trim(), room: $("mvRoom").value.trim() };
+      $("mvMsg").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+      moveDevice(d.row, target).then(function(){
+        $("mvMsg").innerHTML = '<div class="okmsg">' + esc(t("moved")) + "</div>";
+        current = null;
+        openDevice(d.row);
+      }).catch(function(e){ $("mvMsg").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+    });
+  }
   $("eStatus").value = d.status || "";
   $("eInout").value = d.inout || "";
   $("eSite").value = d.site || "";
@@ -644,6 +727,21 @@ function renderDevice(r){
   if (rq) rq.addEventListener("click", function(){
     if (!d.room) { showQr(t("qrRoom"), t("noRoom"), roomLink(d.site, ""), [t("site"), d.site]); return; }
     showQr(t("qrRoom"), t("roomHelp"), roomLink(d.site, d.room), [t("room"), (d.site || "") + " / " + d.room]);
+  });
+  var bp = $("backPick");
+  if (bp) bp.addEventListener("click", function(){ setScreen("pick"); renderPick(false); });
+  var ab = $("assignBtn");
+  if (ab) ab.addEventListener("click", function(){
+    if (d.assetcode) {
+      $("assignMsg").innerHTML = '<div style="border:1px dashed var(--line);border-radius:12px;padding:10px;margin:0 0 10px">' +
+        '<p class="note" style="margin:0 0 8px">' + esc(t("replaceQ")) + " (" + esc(d.assetcode) + ")</p>" +
+        '<div class="row"><button class="ghost" id="repNo2">' + esc(t("cancel")) + "</button>" +
+        '<button class="primary" id="repYes2">' + esc(t("replaceBtn")) + "</button></div></div>";
+      $("repNo2").addEventListener("click", function(){ $("assignMsg").innerHTML = ""; });
+      $("repYes2").addEventListener("click", function(){ startAssign(d.row, deviceLabel(d), true, deviceFromPick); });
+      return;
+    }
+    startAssign(d.row, deviceLabel(d), false, deviceFromPick);
   });
   $("saveBtn").addEventListener("click", function(){
     var body = {
@@ -849,6 +947,9 @@ window.addEventListener("hashchange", function(){ handleHash(); });
 
 /* ---------- scanner ---------- */
 var scanState = { stream:null, raf:0, active:false };
+var scanMode = "code", assignRow = 0, assignLabel = "", assignReplace = false;
+var pickCtx = null, deviceFromPick = false, assignFromPick = false;
+function who(){ return localStorage.getItem("aa_who") || "app"; }
 function codeFromText(raw){
   var s = String(raw || "").trim();
   var m = s.match(/(\d{5,14})/);
@@ -856,9 +957,15 @@ function codeFromText(raw){
   var m2 = s.match(/([A-Za-z0-9\-_\/]{4,})/);
   return m2 ? m2[1] : s;
 }
-function startScan(){
+function paintScanHeader(){
+  $("scanH").textContent = scanMode === "assign" ? t("scanAssignH") : t("scanH");
+  $("scanMsg").textContent = (scanMode === "assign" && assignLabel ? assignLabel + " · " : "") + t("scanHint");
+}
+function startScan(mode, row, label, replace){
+  scanMode = mode || "code";
+  assignRow = row || 0; assignLabel = label || ""; assignReplace = !!replace;
   setScreen("scan");
-  $("scanMsg").textContent = t("scanHint");
+  paintScanHeader();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("scanMsg").textContent = t("noCam"); return; }
   navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
     .then(function(stream){
@@ -894,7 +1001,12 @@ function tickScan(){
     var img = ctx.getImageData(0, 0, w, h);
     var res = null;
     try { res = jsQR(img.data, w, h); } catch (err) {}
-    if (res && res.data) { stopScan(); handleCode(res.data); return; }
+    if (res && res.data) {
+      stopScan();
+      if (scanMode === "assign") assignCode(assignRow, codeFromText(res.data));
+      else handleCode(res.data);
+      return;
+    }
   }
   scanState.raf = requestAnimationFrame(tickScan);
 }
@@ -946,6 +1058,158 @@ function doLink(row){
   });
 }
 
+/* ---------- pick a device, then scan (device first) ---------- */
+function openPick(){
+  setScreen("pick");
+  if (lists) fillSelect($("pickSite"), lists.site, true, t("all"));
+  if (pickCtx && (pickCtx.site || pickCtx.room)) {
+    $("pickSite").value = pickCtx.site || ""; $("pickRoom").value = pickCtx.room || ""; $("pickFloor").value = pickCtx.floor || "";
+  }
+  if (pickCtx && pickCtx.items && pickCtx.items.length) renderPick(false);
+}
+function loadPick(keepMsg){
+  pickCtx = pickCtx || {};
+  var site = $("pickSite").value || pickCtx.site || "";
+  var floor = $("pickFloor").value.trim();
+  var room = $("pickRoom").value.trim();
+  if (!room && pickCtx.room) room = pickCtx.room;
+  if (!site && !room) { $("pickInfo").innerHTML = '<div class="err">' + esc(t("pickNeed")) + "</div>"; return; }
+  pickCtx.site = site; pickCtx.floor = floor; pickCtx.room = room;
+  $("pickInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("search", { site: site, floor: floor, room: room, limit: 200 }).then(function(r){
+    pickCtx.items = r.items;
+    renderPick(keepMsg);
+    setConn(true);
+  }).catch(function(e){
+    $("pickInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+    setConn(false);
+  });
+}
+function pickFind(){
+  var q = $("pickFind").value.trim();
+  if (!q) return;
+  pickCtx = pickCtx || { site: $("pickSite").value || "", floor: $("pickFloor").value.trim(), room: $("pickRoom").value.trim() };
+  $("pickInfo").innerHTML = '<span class="spin"></span> ' + esc(t("searching"));
+  api("search", { q: q, limit: 50 }).then(function(r){
+    pickCtx.items = r.items;
+    renderPick(false);
+    setConn(true);
+  }).catch(function(e){
+    $("pickInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+  });
+}
+function pickRowHtml(d){
+  var has = !!d.assetcode;
+  var loc = [d.site, d.room].filter(Boolean).join(" / ");
+  return '<div class="item" data-row="' + d.row + '">' +
+    '<div class="t">' + esc([d.type, d.model].filter(Boolean).join(" · ") || t("device")) + "</div>" +
+    '<div class="s">' + esc(d.serial || "—") + "</div>" +
+    '<div class="meta">' +
+      (has ? '<span class="chip">✓ ' + esc(d.assetcode) + "</span>" : '<span class="chip amber">' + esc(t("noCodeYet")) + "</span>") +
+      (loc ? '<span class="chip grey">' + esc(loc) + "</span>" : "") +
+      '<button class="chip grey" data-open="' + d.row + '" style="border:0">' + esc(t("openDevice")) + "</button>" +
+    "</div></div>";
+}
+function renderPick(keepMsg){
+  var items = (pickCtx && pickCtx.items) || [];
+  var withCode = items.filter(function(d){ return !!d.assetcode; }).length;
+  var flash = (keepMsg && pickCtx.flash) ? pickCtx.flash : "";
+  if (pickCtx) pickCtx.flash = "";
+  $("pickInfo").innerHTML = flash +
+    '<div class="note" style="margin:0 2px 8px">' + items.length + " " + esc(t("devicesCount")) + " · " +
+    withCode + " " + esc(t("haveCode")) + " · " + (items.length - withCode) + " " + esc(t("noCode")) + "</div>";
+  $("pickList").innerHTML = items.map(pickRowHtml).join("") || ('<p class="note">' + esc(t("pickEmpty")) + "</p>");
+  Array.prototype.forEach.call($("pickList").querySelectorAll(".item"), function(el){
+    var row = Number(el.getAttribute("data-row"));
+    el.addEventListener("click", function(ev){
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute("data-open")) return;
+      var d = items.filter(function(x){ return x.row === row; })[0];
+      if (d) tapPickDevice(d);
+    });
+  });
+  Array.prototype.forEach.call($("pickList").querySelectorAll("[data-open]"), function(btn){
+    btn.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      deviceFromPick = true;
+      openDevice(Number(btn.getAttribute("data-open")));
+    });
+  });
+}
+function deviceLabel(d){
+  return [d.type, d.model].filter(Boolean).join(" · ") + (d.serial ? " · " + d.serial : "");
+}
+function normEq(a, b){ return String(a || "").replace(/\s+/g, " ").trim().toUpperCase() === String(b || "").replace(/\s+/g, " ").trim().toUpperCase(); }
+function samePlace(d, target){
+  if (target.site && !normEq(d.site, target.site)) return false;
+  if (target.room && !normEq(d.room, target.room)) return false;
+  return true;
+}
+function tapPickDevice(d){
+  var target = { site: (pickCtx && pickCtx.site) || "", floor: (pickCtx && pickCtx.floor) || "", room: (pickCtx && pickCtx.room) || "" };
+  if (target.room && !samePlace(d, target)) { showMoveConfirm(d, target); return; }
+  continueAssign(d);
+}
+function continueAssign(d){
+  if (d.assetcode) { showReplaceConfirm(d); return; }
+  startAssign(d.row, deviceLabel(d), false, true);
+}
+function moveDevice(row, target){
+  var body = { row: row, by: who(), note: "move room" };
+  if (target.site) body.site = target.site;
+  if (target.floor) body.floor = target.floor;
+  if (target.room) body.room = target.room;
+  return api("update", null, body);
+}
+function showMoveConfirm(d, target){
+  var where = [d.site, d.floor, d.room].filter(Boolean).join(" / ") || "—";
+  $("pickInfo").innerHTML = '<div class="card" style="margin:0 0 10px">' +
+    '<p class="note" style="margin:0 0 8px">' + esc(t("roomChangedQ").replace("{r}", where)) + "</p>" +
+    '<div class="row"><button class="ghost" id="mvNo">' + esc(t("keepBtn")) + "</button>" +
+    '<button class="primary" id="mvYes">' + esc(t("moveHere")) + "</button></div></div>";
+  $("mvYes").addEventListener("click", function(){
+    $("pickInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+    moveDevice(d.row, target).then(function(){
+      d.site = target.site || d.site; d.floor = target.floor || d.floor; d.room = target.room || d.room;
+      pickCtx.flash = '<div class="okmsg">' + esc(t("moved")) + ": " + esc([d.site, d.floor, d.room].filter(Boolean).join(" / ")) + "</div>";
+      continueAssign(d);
+    }).catch(function(e){
+      $("pickInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+    });
+  });
+  $("mvNo").addEventListener("click", function(){ renderPick(false); continueAssign(d); });
+}
+function showReplaceConfirm(d){
+  $("pickInfo").innerHTML = '<div class="card" style="margin:0 0 10px">' +
+    '<p class="note" style="margin:0 0 8px">' + esc(t("replaceQ")) + " (" + esc(d.assetcode) + ")</p>" +
+    '<div class="row"><button class="ghost" id="repNo">' + esc(t("cancel")) + "</button>" +
+    '<button class="primary" id="repYes">' + esc(t("replaceBtn")) + "</button></div></div>";
+  $("repNo").addEventListener("click", function(){ renderPick(false); });
+  $("repYes").addEventListener("click", function(){ startAssign(d.row, deviceLabel(d), true, true); });
+}
+function startAssign(row, label, replace, fromPick){
+  assignFromPick = !!fromPick;
+  startScan("assign", row, label, replace);
+}
+function assignCode(row, code){
+  var ctx = assignFromPick && pickCtx && (pickCtx.site || pickCtx.room);
+  if (ctx) { setScreen("pick"); $("pickInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading")); }
+  api("link", { code: code, row: row, by: who(), note: "link by device", replace: assignReplace ? 1 : "" }).then(function(r){
+    var rec = r.record || {};
+    if (ctx) {
+      pickCtx.flash = '<div class="okmsg">' + esc(t("assigned")) + ": " + esc(rec.serial || "") + " ← " + esc(rec.assetcode || code) + "</div>";
+      loadPick(true);
+    } else {
+      openDevice(row);
+    }
+  }).catch(function(e){
+    var msg = String((e && e.message) || "");
+    if (msg.indexOf("code_already_linked") >= 0) msg = t("codeLinkedTo");
+    else if (msg.indexOf("device_has_code") >= 0) msg = t("deviceHasCode");
+    if (ctx) { pickCtx.flash = '<div class="err">' + esc(msg) + "</div>"; loadPick(true); }
+    else openDevice(row);
+  });
+}
+
 /* ---------- nav ---------- */
 
 
@@ -956,8 +1220,13 @@ Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function
     if (tab === "stats") loadStats();
   });
 });
-$("scanBtn").addEventListener("click", startScan);
-$("scanClose").addEventListener("click", function(){ stopScan(); setScreen("search"); });
+$("scanBtn").addEventListener("click", openPick);
+$("pickGo").addEventListener("click", function(){ loadPick(false); });
+$("pickOld").addEventListener("click", function(){ startScan("code"); });
+$("pickRoom").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); loadPick(false); } });
+$("pickFindBtn").addEventListener("click", pickFind);
+$("pickFind").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); pickFind(); } });
+$("scanClose").addEventListener("click", function(){ stopScan(); setScreen(scanMode === "assign" && pickCtx ? "pick" : "search"); });
 $("lsearch").addEventListener("click", linkSearch);
 $("lq").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); linkSearch(); } });
 $("lq").addEventListener("input", function(e){
