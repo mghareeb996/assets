@@ -1023,6 +1023,9 @@ function tone(freq, delay, dur, type, vol){
   } catch (e) {}
 }
 function buzz(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+["touchstart", "pointerdown", "click"].forEach(function(ev){
+  document.addEventListener(ev, function once(){ unlockAudio(); document.removeEventListener(ev, once); }, { passive: true });
+});
 function sound(kind){
   unlockAudio();
   if (kind === "ok") { tone(880, 0, 0.10, "sine", 0.35); tone(1320, 0.11, 0.15, "sine", 0.30); }
