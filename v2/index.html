@@ -403,6 +403,10 @@ var T = {
   invNew:["اسم جديد…","New name…"],
   invNamePh:["اكتب الاسم","Type the name"],
   invNameNeeded:["اكتب الاسم الأول","Type the name first"],
+  qrRoomScanned:["ده كود غرفة — امسح كود الجهاز نفسه","That is a room code - scan the device code"],
+  labelH:["بيانات الملصق","Label data"],
+  labelDiff:["الملصق فيه بيانات مختلفة عن الشيت:","The label differs from the sheet:"],
+  labelFix:["حدّث الشيت ببيانات الملصق","Update the sheet from the label"],
   refreshApp:["حدّث التطبيق (مسح الكاش)","Refresh the app (clear cache)"],
   connHelpMsg:["لو الكلام ده بيتكرر، اضغط الزرار ده عشان تجيب أحدث نسخة من التطبيق.","If this keeps happening, tap this to load the newest version of the app."]
 };
@@ -672,6 +676,7 @@ function itemHtml(d){
 }
 function renderResults(){
   deviceFromPick = false;
+  labelCtx = null;
   $("results").innerHTML = results.map(itemHtml).join("");
   Array.prototype.forEach.call($("results").querySelectorAll(".item"), function(el){
     el.addEventListener("click", function(){ openDevice(Number(el.getAttribute("data-row"))); });
@@ -733,6 +738,19 @@ function historyHtml(items){
   });
   return out + "</div>";
 }
+function labelCardHtml(d){
+  if (!labelCtx) return "";
+  var diffs = [];
+  if (labelCtx.site && !normEq(labelCtx.site, d.site)) diffs.push(t("site") + ": " + labelCtx.site + " ≠ " + (d.site || "—"));
+  if (labelCtx.floor && !normEq(labelCtx.floor, d.floor)) diffs.push(t("floor") + ": " + labelCtx.floor + " ≠ " + (d.floor || "—"));
+  if (labelCtx.room && !normEq(labelCtx.room, d.room)) diffs.push(t("room") + ": " + labelCtx.room + " ≠ " + (d.room || "—"));
+  if (!diffs.length) return "";
+  return '<div class="card"><h2>' + esc(t("labelH")) + "</h2>" +
+    '<p class="note" style="margin:0 0 8px">' + esc(t("labelDiff")) + "</p>" +
+    '<div class="note" style="margin:0 0 10px">' + diffs.map(function(x){ return "• " + esc(x); }).join("<br>") + "</div>" +
+    '<div id="labelMsg"></div>' +
+    '<button class="primary" id="labelFix">' + esc(t("labelFix")) + "</button></div>";
+}
 function renderDevice(r){
   var d = r.record;
   var html = (pickCtx && (pickCtx.site || pickCtx.room)
@@ -748,6 +766,7 @@ function renderDevice(r){
       '<div class="kv"><span class="k">' + esc(t("assetCode")) + '</span><span class="v ltr">' + esc(d.assetcode || "—") + "</span></div>" +
       '<div id="assignMsg"></div>' +
       '<button class="primary" id="assignBtn" style="margin-top:10px">' + esc(t("scanAssign")) + "</button></div>" +
+    labelCardHtml(d) +
     '<div class="card"><h2>' + esc(t("assetMoveH")) + "</h2>" +
       '<div class="row"><div class="field"><label class="f">' + esc(t("site")) + '</label><select id="mvSite"></select></div>' +
       '<div class="field"><label class="f">' + esc(t("floor")) + '</label><input id="mvFloor" list="dlFloor"></div></div>' +
@@ -775,6 +794,22 @@ function renderDevice(r){
   fillSelect($("eStatus"), lists ? lists.status : [], false);
   fillSelect($("eInout"), lists ? lists.inout : [], false);
   fillSelect($("eSite"), lists ? lists.site : [], false);
+  var lf = $("labelFix");
+  if (lf) lf.addEventListener("click", function(){
+    var body = { row: d.row, by: who(), note: "label update" };
+    if (labelCtx.site) body.site = labelCtx.site;
+    if (labelCtx.floor) body.floor = labelCtx.floor;
+    if (labelCtx.room) body.room = labelCtx.room;
+    $("labelMsg").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+    api("update", null, body).then(function(){
+      sound("ok");
+      labelCtx = null;
+      openDevice(d.row);
+    }).catch(function(e){
+      sound("err");
+      $("labelMsg").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+    });
+  });
   var ms = $("mvSite");
   if (ms) {
     fillSelect(ms, lists ? lists.site : [], false);
@@ -801,7 +836,7 @@ function renderDevice(r){
   $("eComment").value = d.comment || "";
   var dq = $("devQr");
   if (dq) dq.addEventListener("click", function(){
-    showQr(t("qrDevice"), t("qrHelp"), deviceLink(d.serial), [t("serial"), d.serial]);
+    showQr(t("qrDevice"), t("qrHelp"), deviceQrText(d), [t("serial"), d.serial]);
   });
   var rq = $("roomQr");
   if (rq) rq.addEventListener("click", function(){
@@ -926,6 +961,22 @@ function baseUrl(){
   return location.origin + location.pathname.replace(/index\.html$/, "");
 }
 function deviceLink(serial){ return baseUrl() + "#d=" + encodeURIComponent(serial || ""); }
+function deviceQrText(d){
+  var out = baseUrl() + "#d=" + encodeURIComponent(d.serial || "");
+  if (d.assetcode) out += "&c=" + encodeURIComponent(d.assetcode);
+  if (d.site) out += "&s=" + encodeURIComponent(d.site);
+  if (d.floor) out += "&f=" + encodeURIComponent(d.floor);
+  if (d.room) out += "&r=" + encodeURIComponent(d.room);
+  return out;
+}
+function openByCode(code){
+  setScreen("search");
+  $("searchInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("byCode", { code: code }).then(function(r){
+    if (r.found && r.record) { $("searchInfo").textContent = ""; openDevice(r.record.row); return; }
+    showLink(code);
+  }).catch(function(e){ $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+}
 function roomLink(site, room){ return baseUrl() + "#r=" + encodeURIComponent((site || "") + "|" + (room || "")); }
 function qrDataUrl(text, px){
   var q = qrcode(0, "M");
@@ -979,7 +1030,7 @@ function buildLabels(){
   $("labInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
   api("search", { site: site, room: room, limit: count }).then(function(r){
     var html = r.items.map(function(d){
-      var link = d.serial ? deviceLink(d.serial) : roomLink(d.site, d.room);
+      var link = d.serial ? deviceQrText(d) : roomLink(d.site, d.room);
       var img = qrDataUrl(link, 200);
       return '<div class="label"><img src="' + img + '" alt="">' +
         '<div><div class="s">' + esc(d.serial || "—") + "</div>" +
@@ -1025,7 +1076,7 @@ function handleHash(){
 }
 window.addEventListener("hashchange", function(){ handleHash(); });
 
-var APP_V = "v12";
+var APP_V = "v13";
 function hardRefresh(){
   var go = function(){ location.reload(); };
   try {
@@ -1213,7 +1264,7 @@ function tickScan(){
     try { hit = scanTry(v); } catch (e) { hit = ""; }
     if (hit) {
       var code = codeFromText(hit);
-      if (scanMode === "room") { roomHit(code); }
+      if (scanMode === "room") { roomHit(code, hit); }
       else if (scanMode === "assign") { stopScan(); assignCode(assignRow, code); return; }
       else { stopScan(); handleCode(hit); return; }
     }
@@ -1224,7 +1275,45 @@ function tickScan(){
   }
   scanState.raf = requestAnimationFrame(tickScan);
 }
+function parseOurQr(raw){
+  var s = String(raw || "").trim();
+  if (!s) return null;
+  var parts = s.split("|");
+  if (parts.length >= 5 && /^MTS-Assets\//i.test(parts[0])) {
+    return { type: "device", code: codeFromText(parts[0]), site: parts[1] || "", floor: parts[2] || "", room: parts[3] || "", serial: (parts[4] || "").trim() };
+  }
+  var m = s.match(/[#?&]d=([^&\s]+)/);
+  if (m) {
+    var o = { type: "device", serial: decodeURIComponent(m[1]), code: "", site: "", floor: "", room: "" };
+    [["c", "code"], ["s", "site"], ["f", "floor"], ["r", "room"]].forEach(function(p){
+      var mm = s.match(new RegExp("[#?&]" + p[0] + "=([^&\\s]+)"));
+      if (mm) o[p[1]] = decodeURIComponent(mm[1]);
+    });
+    return o;
+  }
+  m = s.match(/[#?&]r=([^&\s]+)/);
+  if (m) return { type: "room", value: decodeURIComponent(m[1]) };
+  m = s.match(/^d=([^&\s]+)/);
+  if (m) return { type: "device", serial: decodeURIComponent(m[1]), code: "", site: "", floor: "", room: "" };
+  m = s.match(/^r=([^&\s]+)/);
+  if (m) return { type: "room", value: decodeURIComponent(m[1]) };
+  return null;
+}
+var labelCtx = null;
 function handleCode(raw){
+  var ours = parseOurQr(raw);
+  if (ours && ours.type === "device") {
+    labelCtx = { code: ours.code || "", site: ours.site || "", floor: ours.floor || "", room: ours.room || "" };
+    sound("ok");
+    if (ours.serial) { openBySerial(ours.serial); return; }
+    if (ours.code) { openByCode(ours.code); return; }
+  }
+  if (ours && ours.type === "room") {
+    sound("ok");
+    var parts = ours.value.split("|");
+    openRoom(parts[0] || "", parts[1] || "");
+    return;
+  }
   var code = codeFromText(raw);
   setScreen("search");
   $("searchInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
@@ -1499,15 +1588,24 @@ function startRoomScan(){
 function roomDeviceLabel(d){
   return [d.type, d.model].filter(Boolean).join(" · ") + (d.serial ? " · " + d.serial : "");
 }
-function roomHit(code){
+function roomHit(code, raw){
   if (!roomScan) return;
-  if (roomScan.scanned[code]) { sound("dup"); $("scanLast").textContent = t("alreadyScanned") + ": " + code; return; }
+  var ours = parseOurQr(raw || "");
+  if (ours && ours.type === "room") { sound("dup"); $("scanLast").textContent = t("qrRoomScanned"); return; }
   var dev = null;
-  for (var i = 0; i < roomScan.items.length; i++) {
-    if (String(roomScan.items[i].assetcode || "") === code) { dev = roomScan.items[i]; break; }
+  if (ours && ours.type === "device") {
+    for (var k = 0; k < roomScan.items.length; k++) {
+      if (normEq(roomScan.items[k].serial, ours.value)) { dev = roomScan.items[k]; break; }
+    }
+    if (!dev) { sound("err"); $("scanLast").textContent = t("wrongRoom") + ": " + ours.value; return; }
+  } else {
+    for (var i = 0; i < roomScan.items.length; i++) {
+      if (String(roomScan.items[i].assetcode || "") === code) { dev = roomScan.items[i]; break; }
+    }
   }
   if (dev) {
-    roomScan.scanned[code] = dev;
+    if (roomScan.scanned[dev.row]) { sound("dup"); $("scanLast").textContent = t("alreadyScanned") + ": " + roomDeviceLabel(dev); return; }
+    roomScan.scanned[dev.row] = dev;
     sound("ok");
     $("scanLast").textContent = "✓ " + roomDeviceLabel(dev);
     paintScanBar();
@@ -1529,7 +1627,10 @@ function paintScanBar(){
 function finishRoomScan(){
   stopScan();
   if (!roomScan) { setScreen("search"); return; }
-  var codes = Object.keys(roomScan.scanned);
+  var codes = Object.keys(roomScan.scanned).map(function(row){
+    var d = roomScan.scanned[row];
+    return String(d.assetcode || d.serial || "").trim();
+  }).filter(function(c){ return !!c; });
   var pend = Object.keys(roomScan.pending || {});
   var body = { codes: codes.join(","), site: roomScan.site, floor: roomScan.floor, room: roomScan.room, by: roomScan.by || who() };
   setScreen("sum");
@@ -1556,7 +1657,7 @@ function finishRoomScan(){
 function roomSummaryHtml(saved, err){
   var total = roomScan.items.length;
   var read = Object.keys(roomScan.scanned).length;
-  var missing = roomScan.items.filter(function(d){ return !roomScan.scanned[String(d.assetcode || "")]; });
+  var missing = roomScan.items.filter(function(d){ return !roomScan.scanned[d.row]; });
   var html = '<h2>' + esc(t("sumH")) + " · " + esc(roomScan.room || roomScan.site) + "</h2>" +
     '<div class="stat"><span>' + esc(t("sumTotal")) + '</span><span class="n">' + total + "</span></div>" +
     '<div class="stat"><span>' + esc(t("sumRead")) + '</span><span class="n">' + read + "</span></div>" +
