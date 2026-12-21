@@ -135,6 +135,7 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
         <div class="field"><label class="f" id="lblStatus"></label><select id="fStatus"></select></div>
       </div>
       <button class="primary" id="searchBtn"></button>
+      <button class="primary" id="scanBtn" style="margin-top:8px;background:#0b5b54"></button>
       <button class="ghost" id="labelsBtn" style="margin-top:8px"></button>
     </div>
     <div id="searchInfo" class="note" style="margin:0 2px 8px"></div>
@@ -167,6 +168,34 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
       <p class="note" id="labInfo"></p>
     </div>
     <div id="labelSheet"></div>
+  </section>
+
+  <!-- scan -->
+  <section class="screen" id="scr-scan">
+    <div class="card">
+      <h2 id="scanH"></h2>
+      <div style="position:relative;background:#000;border-radius:12px;overflow:hidden">
+        <video id="scanVideo" playsinline muted style="width:100%;height:auto;display:block"></video>
+      </div>
+      <canvas id="scanCanvas" style="display:none"></canvas>
+      <p class="note" id="scanMsg" style="margin-top:10px"></p>
+      <div class="row" style="margin-top:10px">
+        <button class="ghost" id="scanClose"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- link -->
+  <section class="screen" id="scr-link">
+    <div class="card">
+      <h2 id="linkH"></h2>
+      <div class="kv"><span class="k" id="linkCodeLbl"></span><span class="v ltr" id="linkCode"></span></div>
+      <p class="note" id="linkHint"></p>
+      <div class="field" style="margin-top:10px"><input id="lq" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></div>
+      <button class="primary" id="lsearch"></button>
+      <div id="lmsg"></div>
+    </div>
+    <div id="lresults"></div>
   </section>
 
   <!-- add -->
@@ -218,6 +247,7 @@ h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
 <datalist id="dlDept"></datalist>
 
 <script src="qr.js"></script>
+<script src="jsqr.js"></script>
 <script>
 "use strict";
 var T = {
@@ -262,7 +292,18 @@ var T = {
   noRoom:["الجهاز ده مش متسجل له غرفة","This device has no room recorded"],
   qrHelp:["امسح الكود ده بكاميرا الموبايل يفتح الجهاز على طول","Scan this with the phone camera to open the device"],
   roomHelp:["امسح الكود ده يفتح كل أجهزة الغرفة","Scan this to open every device in the room"],
-  built:["ملصق جاهز","labels ready"]
+  built:["ملصق جاهز","labels ready"],
+  scan:["مسح كود","Scan code"], scanH:["امسح كود الملصق","Scan the label code"],
+  scanHint:["وجّه الكاميرا على كود QR اللي على الملصق","Point the camera at the QR code on the label"],
+  noCam:["الكاميرا مش متاحة على الجهاز ده","Camera is not available on this device"],
+  noCamPerm:["مش قادر أفتح الكاميرا. اتأكد من إذن الكاميرا للموقع.","Could not open the camera. Check camera permission."],
+  linkH:["كود جديد — اربطه بجهاز","New code - link it to a device"],
+  linkCodeLbl:["الكود","Code"],
+  linkHint:["الكود ده مش مربوط بأي جهاز. دوّر على الجهاز (سيريال/موديل/موقع) وبعدين اضغط اربط.","This code is not linked yet. Find the device then press Link."],
+  link:["اربط","Link"], linked:["اتربط","Linked"],
+  codeLinkedTo:["الكود ده مربوط بالفعل بجهاز تاني","This code is already linked to another device"],
+  deviceHasCode:["الجهاز ده عنده كود تاني","This device already has a different code"],
+  searchDevice:["دوّر على الجهاز","Find the device"]
 };
 var lang = localStorage.getItem("aa_lang") || "ar";
 function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
@@ -334,7 +375,8 @@ function api(action, params, body){
 
 /* ---------- ui ---------- */
 function setScreen(name){
-  ["setup","search","device","add","stats","qr","labels"].forEach(function(n){
+  if (typeof scanState !== "undefined" && name !== "scan") { try { stopScan(); } catch (e) {} }
+  ["setup","search","device","add","stats","qr","labels","scan","link"].forEach(function(n){
     $("scr-" + n).classList.toggle("on", n === name);
   });
   Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
@@ -383,6 +425,14 @@ function applyLang(){
   $("lblLabCount").textContent = t("labCount");
   $("labBuild").textContent = t("build");
   $("labPrint").textContent = t("print");
+  $("scanBtn").textContent = t("scan");
+  $("scanH").textContent = t("scanH");
+  $("scanClose").textContent = t("cancel");
+  $("linkH").textContent = t("linkH");
+  $("linkCodeLbl").textContent = t("linkCodeLbl");
+  $("linkHint").textContent = t("linkHint");
+  $("lsearch").textContent = t("searchDevice");
+  $("lq").placeholder = t("q");
   if (current) renderDevice(current);
   if (results.length) renderResults();
 }
@@ -797,7 +847,107 @@ function handleHash(){
 }
 window.addEventListener("hashchange", function(){ handleHash(); });
 
+/* ---------- scanner ---------- */
+var scanState = { stream:null, raf:0, active:false };
+function codeFromText(raw){
+  var s = String(raw || "").trim();
+  var m = s.match(/(\d{5,14})/);
+  if (m) return m[1];
+  var m2 = s.match(/([A-Za-z0-9\-_\/]{4,})/);
+  return m2 ? m2[1] : s;
+}
+function startScan(){
+  setScreen("scan");
+  $("scanMsg").textContent = t("scanHint");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("scanMsg").textContent = t("noCam"); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+    .then(function(stream){
+      scanState.stream = stream;
+      var v = $("scanVideo");
+      v.srcObject = stream;
+      v.setAttribute("playsinline", "true");
+      v.muted = true;
+      var p = v.play();
+      if (p && p.catch) p.catch(function(){});
+      scanState.active = true;
+      tickScan();
+    })
+    .catch(function(e){ $("scanMsg").textContent = t("noCamPerm") + " (" + (e && e.name ? e.name : "") + ")"; });
+}
+function stopScan(){
+  scanState.active = false;
+  if (scanState.raf) { cancelAnimationFrame(scanState.raf); scanState.raf = 0; }
+  if (scanState.stream) {
+    scanState.stream.getTracks().forEach(function(tr){ tr.stop(); });
+    scanState.stream = null;
+  }
+}
+function tickScan(){
+  if (!scanState.active) return;
+  var v = $("scanVideo");
+  if (v && v.readyState >= 2 && v.videoWidth) {
+    var c = $("scanCanvas");
+    var w = v.videoWidth, h = v.videoHeight;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    var ctx = c.getContext("2d");
+    ctx.drawImage(v, 0, 0, w, h);
+    var img = ctx.getImageData(0, 0, w, h);
+    var res = null;
+    try { res = jsQR(img.data, w, h); } catch (err) {}
+    if (res && res.data) { stopScan(); handleCode(res.data); return; }
+  }
+  scanState.raf = requestAnimationFrame(tickScan);
+}
+function handleCode(raw){
+  var code = codeFromText(raw);
+  setScreen("search");
+  $("searchInfo").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("byCode", { code: code }).then(function(r){
+    if (r.found && r.record) { $("searchInfo").textContent = ""; openDevice(r.record.row); return; }
+    showLink(code);
+  }).catch(function(e){ $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+}
+var linkCode = "";
+function showLink(code){
+  linkCode = code;
+  setScreen("link");
+  $("linkCode").textContent = code;
+  $("lq").value = "";
+  $("lmsg").innerHTML = "";
+  $("lresults").innerHTML = "";
+}
+function linkSearch(){
+  var q = $("lq").value.trim();
+  if (!q) return;
+  $("lmsg").innerHTML = '<span class="spin"></span> ' + esc(t("searching"));
+  api("search", { q: q, limit: 20 }).then(function(r){
+    $("lmsg").innerHTML = "";
+    $("lresults").innerHTML = r.items.map(function(d){
+      return '<div class="item"><div class="t">' + esc([d.type, d.model].filter(Boolean).join(" · ")) + "</div>" +
+        '<div class="s">' + esc(d.serial || "—") + "</div>" +
+        '<div class="meta"><span class="chip grey">' + esc([d.site, d.room].filter(Boolean).join(" / ")) + "</span>" +
+        '<button class="chip" data-link="' + d.row + '" style="border:0">' + esc(t("link")) + "</button></div></div>";
+    }).join("") || ('<p class="note">' + esc(t("noResults")) + "</p>");
+    Array.prototype.forEach.call($("lresults").querySelectorAll("[data-link]"), function(el){
+      el.addEventListener("click", function(){ doLink(Number(el.getAttribute("data-link"))); });
+    });
+  }).catch(function(e){ $("lmsg").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
+}
+function doLink(row){
+  $("lmsg").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("link", { code: linkCode, row: row, by: localStorage.getItem("aa_who") || "app", note: "link QR" }).then(function(r){
+    $("lmsg").innerHTML = '<div class="okmsg">' + esc(t("linked")) + "</div>";
+    openDevice(r.record.row);
+  }).catch(function(e){
+    var msg = String((e && e.message) || "");
+    if (msg.indexOf("code_already_linked") >= 0) msg = t("codeLinkedTo");
+    else if (msg.indexOf("device_has_code") >= 0) msg = t("deviceHasCode");
+    $("lmsg").innerHTML = '<div class="err">' + esc(msg) + "</div>";
+  });
+}
+
 /* ---------- nav ---------- */
+
 
 Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
   b.addEventListener("click", function(){
@@ -805,6 +955,15 @@ Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function
     setScreen(tab);
     if (tab === "stats") loadStats();
   });
+});
+$("scanBtn").addEventListener("click", startScan);
+$("scanClose").addEventListener("click", function(){ stopScan(); setScreen("search"); });
+$("lsearch").addEventListener("click", linkSearch);
+$("lq").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); linkSearch(); } });
+$("lq").addEventListener("input", function(e){
+  var el = e.target;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9 \-_.\/]/g, "");
+  if (v !== el.value) { var pos = el.selectionStart; el.value = v; try { el.setSelectionRange(pos, pos); } catch (err) {} }
 });
 $("labelsBtn").addEventListener("click", function(){
   setScreen("labels");
