@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الأصول</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="الأصول">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f2f5f4; --card:#ffffff; --ink:#12211d; --muted:#5f726c; --line:#e2e8e6;
+  --brand:#0f766e; --brand-soft:#e6f4f1; --amber:#b45309; --amber-soft:#fdf3e3;
+  --ok:#15803d; --ok-soft:#e8f6ec; --bad:#b91c1c; --bad-soft:#fdeaea; --shadow:0 1px 2px rgba(16,40,34,.06),0 6px 18px rgba(16,40,34,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;font-size:15px;line-height:1.5;padding-bottom:76px;overscroll-behavior-y:contain}
+html[dir=ltr] body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+header{position:sticky;top:0;z-index:20;background:rgba(242,245,244,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px}
+header .spacer{flex:1}
+.icobtn{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:38px;height:34px;padding:0 10px;font-size:13px;color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-inline-end:6px;vertical-align:middle}
+.dot.on{background:var(--ok)}
+main{padding:12px 14px 20px;max-width:720px;margin:0 auto}
+.screen{display:none}
+.screen.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);margin-bottom:12px}
+label.f{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight:600}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+textarea{min-height:64px;resize:vertical}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.field{margin-bottom:10px}
+button.primary{width:100%;background:var(--brand);color:#fff;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:700}
+button.primary:disabled{opacity:.6}
+button.ghost{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;font-weight:600;color:var(--ink);width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{background:var(--brand-soft);color:#0b5b54;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;border:1px solid #cfe8e3}
+.chip.amber{background:var(--amber-soft);color:var(--amber);border-color:#f4dfc0}
+.chip.grey{background:#eef2f1;color:var(--muted);border-color:var(--line)}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:#f5cfcf}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.item .t{font-weight:700;font-size:14.5px}
+.item .s{color:var(--muted);font-size:12.5px;margin-top:2px;direction:ltr;text-align:start;unicode-bidi:plaintext}
+.item .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--muted);font-size:12.5px;flex:0 0 40%}
+.kv .v{font-weight:600;text-align:end;word-break:break-word}
+.kv .v.ltr{direction:ltr;unicode-bidi:plaintext}
+.tl{position:relative;padding-inline-start:18px;margin:0}
+.tl:before{content:"";position:absolute;inset-block:6px;inset-inline-start:5px;width:2px;background:var(--line)}
+.tl .ev{position:relative;padding:6px 0 10px}
+.tl .ev:before{content:"";position:absolute;inset-inline-start:-17px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--brand);border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.tl .ev .h{font-size:13.5px;font-weight:600}
+.tl .ev .m{font-size:12px;color:var(--muted)}
+.tl .ev .d{font-size:12px;color:var(--muted);direction:ltr;text-align:start}
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;background:none;border:0;padding:7px 2px;font-size:11.5px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabs button.on{color:var(--brand)}
+.tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.spin{width:18px;height:18px;border:2px solid var(--brand-soft);border-top-color:var(--brand);border-radius:50%;display:inline-block;animation:sp .8s linear infinite;vertical-align:-4px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{font-size:12.5px;color:var(--muted)}
+.err{background:var(--bad-soft);color:var(--bad);border:1px solid #f5cfcf;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:10px}
+.okmsg{background:var(--ok-soft);color:var(--ok);border:1px solid #cdebd6;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:10px}
+.stat{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.stat:last-child{border-bottom:0}
+.stat .n{font-weight:700}
+.stat .bar{height:6px;background:var(--brand-soft);border-radius:3px;margin-top:6px;overflow:hidden}
+.stat .bar i{display:block;height:100%;background:var(--brand)}
+h2{font-size:15px;margin:0 0 10px;font-weight:700}
+h3{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:700}
+.hidden{display:none!important}
+.small{font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="appTitle">الأصول</h1>
+  <span class="spacer"></span>
+  <button class="icobtn" id="langBtn">EN</button>
+  <button class="icobtn" id="connBtn" title=""><span class="dot" id="connDot"></span><span id="connTxt">…</span></button>
+</header>
+
+<main>
+  <!-- setup -->
+  <section class="screen" id="scr-setup">
+    <div class="card">
+      <h2 id="setupH">ربط التطبيق بالشيت</h2>
+      <p class="note" id="setupP">الصق لينك السكريبت كامل (فيه ?key=…). اللينك ده سر، متشاركهوش.</p>
+      <div class="field">
+        <label class="f" id="setupLbl">لينك السكريبت</label>
+        <textarea id="setupUrl" placeholder="https://script.google.com/macros/s/…/exec?key=…" style="direction:ltr;text-align:start"></textarea>
+      </div>
+      <div class="field">
+        <label class="f" id="whoLbl">اسمك (بيتسجل في سجل التعديلات)</label>
+        <input id="setupWho" value="محمد">
+      </div>
+      <button class="primary" id="setupBtn">اتصال</button>
+      <p class="note" id="setupMsg" style="margin-top:10px"></p>
+    </div>
+  </section>
+
+  <!-- search -->
+  <section class="screen" id="scr-search">
+    <div class="card">
+      <div class="field">
+        <input id="q" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div class="row">
+        <div class="field"><label class="f" id="lblSite"></label><select id="fSite"></select></div>
+        <div class="field"><label class="f" id="lblStatus"></label><select id="fStatus"></select></div>
+      </div>
+      <button class="primary" id="searchBtn"></button>
+    </div>
+    <div id="searchInfo" class="note" style="margin:0 2px 8px"></div>
+    <div id="results"></div>
+  </section>
+
+  <!-- device -->
+  <section class="screen" id="scr-device">
+    <div id="deviceBody"></div>
+  </section>
+
+  <!-- add -->
+  <section class="screen" id="scr-add">
+    <div class="card">
+      <h2 id="addH"></h2>
+      <div class="row">
+        <div class="field"><label class="f" id="lblType"></label><select id="aType"></select></div>
+        <div class="field"><label class="f" id="lblModel"></label><input id="aModel"></div>
+      </div>
+      <div class="field"><label class="f" id="lblSerial"></label><input id="aSerial" style="direction:ltr;text-align:start" autocapitalize="characters"></div>
+      <div class="row">
+        <div class="field"><label class="f" id="lblSite2"></label><select id="aSite"></select></div>
+        <div class="field"><label class="f" id="lblFloor"></label><input id="aFloor" list="dlFloor"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label class="f" id="lblRoom"></label><input id="aRoom" list="dlRoom"></div>
+        <div class="field"><label class="f" id="lblDept"></label><input id="aDept" list="dlDept"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label class="f" id="lblStatus2"></label><select id="aStatus"></select></div>
+        <div class="field"><label class="f" id="lblInout"></label><select id="aInout"></select></div>
+      </div>
+      <div class="field"><label class="f" id="lblReceiver"></label><input id="aReceiver"></div>
+      <div class="field"><label class="f" id="lblComment"></label><input id="aComment"></div>
+      <div id="addMsg"></div>
+      <button class="primary" id="addBtn"></button>
+    </div>
+  </section>
+
+  <!-- stats -->
+  <section class="screen" id="scr-stats">
+    <div class="card" id="statsTop"></div>
+    <div class="card"><h2 id="statsStatusH"></h2><div id="statsStatus"></div></div>
+    <div class="card"><h2 id="statsSiteH"></h2><div id="statsSites"></div></div>
+    <div class="card"><h2 id="statsMissingH"></h2><div id="statsMissing"></div></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="search" class="on"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span id="tabSearch"></span></button>
+  <button data-tab="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="tabAdd"></span></button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span id="tabStats"></span></button>
+  <button data-tab="device"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span id="tabDevice"></span></button>
+</nav>
+
+<datalist id="dlFloor"></datalist>
+<datalist id="dlRoom"></datalist>
+<datalist id="dlDept"></datalist>
+
+<script>
+"use strict";
+var T = {
+  app:["الأصول","Assets"],
+  search:["بحث","Search"], add:["إضافة","Add"], stats:["أرقام","Numbers"], device:["جهاز","Device"],
+  q:["اكتب سيريال أو موديل أو اسم مستلم أو غرفة…","Serial, model, receiver or room…"],
+  site:["الموقع","Site"], status:["الحالة","Status"], all:["الكل","All"],
+  searchBtn:["دوّر","Search"], searching:["بيدور…","Searching…"],
+  results:["نتيجة","results"], noResults:["مفيش نتائج","No results"],
+  loading:["بتحميل…","Loading…"],
+  serial:["السيريال","Serial"], type:["النوع","Type"], model:["الموديل","Model"],
+  floor:["الدور","Floor"], room:["الغرفة","Room"], dept:["القسم","Department"],
+  inout:["داخل/خارج","In/Out"], receiver:["المستلم","Receiver"], comment:["ملاحظات IT","IT comment"],
+  edit:["تعديل","Edit"], save:["حفظ","Save"], cancel:["إلغاء","Cancel"],
+  saved:["اتحفظ","Saved"], history:["خريطة الحركة","Movement map"],
+  noHistory:["لسه مفيش حركة مسجلة للجهاز ده","No movement recorded yet"],
+  addH:["جهاز جديد","New device"], addBtn:["ضيف الجهاز","Add device"], added:["اتضاف","Added"],
+  total:["إجمالي الأجهزة","Total assets"], byStatus:["حسب الحالة","By status"], bySite:["حسب الموقع","By site"],
+  missing:["نواقص البيانات","Missing data"],
+  setupH:["ربط التطبيق بالشيت","Connect the app"],
+  setupP:["الصق لينك السكريبت كامل (فيه ?key=…). اللينك ده سر، متشاركهوش.","Paste the full script link (it contains ?key=…). Keep it secret."],
+  setupLbl:["لينك السكريبت","Script link"], whoLbl:["اسمك (بيتسجل في سجل التعديلات)","Your name (recorded in the change log)"],
+  connect:["اتصال","Connect"], connecting:["بيتصل…","Connecting…"],
+  connected:["متصل","Online"], offline:["مش متصل","Offline"],
+  refresh:["تحديث","Refresh"], who:["مين غيّر","Changed by"], note:["ملاحظة","Note"],
+  editTitle:["تعديل الجهاز","Edit device"],
+  fillRequired:["لازم النوع والموديل والموقع والحالة والـIn/Out","Type, model, site, status and In/Out are required"],
+  noLists:["مش قادر أجيب القوائم. اتأكد من اللينك والنت.","Could not load the lists. Check the link and connection."],
+  missingReceiver:["من غير مستلم","No receiver"], missingSerial:["من غير سيريال","No serial"],
+  missingRoom:["من غير غرفة","No room"], missingDept:["من غير قسم","No dept"], missingFloor:["من غير دور","No floor"],
+  lastEdit:["آخر تعديل","Last change"], openDevice:["افتح","Open"],
+  dup:["السيريال ده موجود بالفعل","That serial already exists"],
+  unauthorized:["اللينك أو المفتاح غلط","Wrong link or key"],
+  invalid:["قيمة مش مسموحة","Value not allowed"],
+  netErr:["النت فصل أو السيرفر اتأخر. جرّب تاني.","Network error or timeout. Try again."],
+  saveFailed:["الحفظ فشل","Save failed"]
+};
+var lang = localStorage.getItem("aa_lang") || "ar";
+function t(k){ var v = T[k] || [k,k]; return lang === "ar" ? v[0] : v[1]; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+var cfg = null, lists = null, current = null, results = [];
+var $ = function(id){ return document.getElementById(id); };
+
+/* ---------- api ---------- */
+function parseLink(raw){
+  var s = String(raw||"").trim();
+  if (!s) return null;
+  var m = s.match(/^(https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec)(?:\?(.*))?$/);
+  if (!m) return null;
+  var key = "";
+  if (m[2]) {
+    m[2].split("&").forEach(function(pair){
+      var kv = pair.split("=");
+      if (kv[0] === "key") key = decodeURIComponent(kv[1] || "");
+    });
+  }
+  return { url: m[1], key: key };
+}
+function apiUrl(action, params){
+  var u = new URL(cfg.url);
+  u.searchParams.set("action", action);
+  u.searchParams.set("key", cfg.key);
+  if (params) Object.keys(params).forEach(function(k){
+    var v = params[k];
+    if (v !== undefined && v !== null && String(v) !== "") u.searchParams.set(k, v);
+  });
+  return u.toString();
+}
+function errText(e){
+  var msg = String(e && e.message || e || "");
+  if (msg.indexOf("unauthorized") >= 0) return t("unauthorized");
+  if (msg.indexOf("duplicate_serial") >= 0) return t("dup");
+  if (msg.indexOf("invalid_") === 0 || msg.indexOf("invalid_") > 0) return t("invalid") + " (" + msg.split(":").pop() + ")";
+  return msg || t("netErr");
+}
+function api(action, params, body){
+  var url = apiUrl(action, params);
+  var ctrl = new AbortController();
+  var timer = setTimeout(function(){ ctrl.abort(); }, 25000);
+  var opts = { redirect:"follow", signal: ctrl.signal, cache:"no-store" };
+  if (body) {
+    var payload = Object.assign({ action: action, key: cfg.key }, body);
+    opts.method = "POST";
+    opts.headers = { "Content-Type": "text/plain;charset=utf-8" };
+    opts.body = JSON.stringify(payload);
+  }
+  return fetch(url, opts).then(function(r){ return r.text(); }).then(function(txt){
+    clearTimeout(timer);
+    var data;
+    try { data = JSON.parse(txt); } catch (e) { throw new Error(t("netErr")); }
+    if (!data.ok) throw new Error(data.error || "error");
+    return data;
+  }).catch(function(e){
+    clearTimeout(timer);
+    throw new Error(e && e.name === "AbortError" ? t("netErr") : errText(e));
+  });
+}
+
+/* ---------- ui ---------- */
+function setScreen(name){
+  ["setup","search","device","add","stats"].forEach(function(n){
+    $("scr-" + n).classList.toggle("on", n === name);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
+    b.classList.toggle("on", b.getAttribute("data-tab") === name);
+  });
+  window.scrollTo(0,0);
+}
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  $("langBtn").textContent = lang === "ar" ? "EN" : "ع";
+  $("appTitle").textContent = t("app");
+  $("tabSearch").textContent = t("search");
+  $("tabAdd").textContent = t("add");
+  $("tabStats").textContent = t("stats");
+  $("tabDevice").textContent = t("device");
+  $("setupH").textContent = t("setupH");
+  $("setupP").textContent = t("setupP");
+  $("setupLbl").textContent = t("setupLbl");
+  $("whoLbl").textContent = t("whoLbl");
+  $("setupBtn").textContent = t("connect");
+  $("q").placeholder = t("q");
+  $("lblSite").textContent = t("site");
+  $("lblStatus").textContent = t("status");
+  $("searchBtn").textContent = t("searchBtn");
+  $("addH").textContent = t("addH");
+  $("lblType").textContent = t("type");
+  $("lblModel").textContent = t("model");
+  $("lblSerial").textContent = t("serial");
+  $("lblSite2").textContent = t("site");
+  $("lblFloor").textContent = t("floor");
+  $("lblRoom").textContent = t("room");
+  $("lblDept").textContent = t("dept");
+  $("lblStatus2").textContent = t("status");
+  $("lblInout").textContent = t("inout");
+  $("lblReceiver").textContent = t("receiver");
+  $("lblComment").textContent = t("comment");
+  $("addBtn").textContent = t("addBtn");
+  $("statsStatusH").textContent = t("byStatus");
+  $("statsSiteH").textContent = t("bySite");
+  $("statsMissingH").textContent = t("missing");
+  if (current) renderDevice(current);
+  if (results.length) renderResults();
+}
+function setConn(on){
+  $("connDot").className = "dot" + (on ? " on" : "");
+  $("connTxt").textContent = on ? t("connected") : t("offline");
+}
+function fillSelect(el, values, withAll, allLabel){
+  var html = withAll ? '<option value="">' + esc(allLabel) + "</option>" : "";
+  values.forEach(function(v){ html += '<option value="' + esc(v) + '">' + esc(v) + "</option>"; });
+  el.innerHTML = html;
+}
+function fillDatalist(el, values){
+  el.innerHTML = values.map(function(v){ return '<option value="' + esc(v) + '">'; }).join("");
+}
+
+/* ---------- setup ---------- */
+function saveCfg(c){
+  cfg = c;
+  localStorage.setItem("aa_cfg", JSON.stringify(c));
+  if (!localStorage.getItem("aa_who")) localStorage.setItem("aa_who", "محمد");
+}
+function boot(){
+  applyLang();
+  var raw = localStorage.getItem("aa_cfg");
+  if (raw) { try { cfg = JSON.parse(raw); } catch(e){ cfg = null; } }
+  if (!cfg) { setScreen("setup"); return; }
+  $("setupUrl").value = cfg.url + (cfg.key ? "?key=" + cfg.key : "");
+  $("setupWho").value = localStorage.getItem("aa_who") || "محمد";
+  setScreen("search");
+  loadLists().then(function(){ setConn(true); }).catch(function(e){
+    setConn(false);
+    $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+  });
+}
+$("setupBtn").addEventListener("click", function(){
+  var parsed = parseLink($("setupUrl").value);
+  var msg = $("setupMsg");
+  if (!parsed || !parsed.key) { msg.innerHTML = '<div class="err">' + esc(t("setupP")) + "</div>"; return; }
+  msg.innerHTML = '<span class="spin"></span> ' + esc(t("connecting"));
+  var who = ($("setupWho").value || "محمد").trim();
+  var tmp = cfg; cfg = parsed;
+  api("ping").then(function(r){
+    saveCfg(parsed);
+    localStorage.setItem("aa_who", who);
+    msg.innerHTML = '<div class="okmsg">' + esc(t("connected")) + " · " + r.rows + "</div>";
+    setScreen("search");
+    return loadLists();
+  }).then(function(){ setConn(true); }).catch(function(e){
+    cfg = tmp;
+    msg.innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+  });
+});
+
+/* ---------- lists ---------- */
+function loadLists(){
+  var cached = localStorage.getItem("aa_lists");
+  if (cached) {
+    try {
+      var o = JSON.parse(cached);
+      if (o && o.lists && (Date.now() - o.at) < 12 * 3600 * 1000) { lists = o.lists; paintLists(); }
+    } catch(e){}
+  }
+  return api("lists").then(function(r){
+    lists = r.lists;
+    localStorage.setItem("aa_lists", JSON.stringify({ at: Date.now(), lists: lists }));
+    paintLists();
+    return lists;
+  });
+}
+function paintLists(){
+  if (!lists) return;
+  fillSelect($("fSite"), lists.site, true, t("all"));
+  fillSelect($("fStatus"), lists.status, true, t("all"));
+  fillSelect($("aType"), lists.type, false);
+  fillSelect($("aSite"), lists.site, false);
+  fillSelect($("aStatus"), lists.status, false);
+  fillSelect($("aInout"), lists.inout, false);
+  fillDatalist($("dlFloor"), lists.floor);
+  fillDatalist($("dlRoom"), lists.room);
+  fillDatalist($("dlDept"), lists.dept);
+}
+
+/* ---------- search ---------- */
+function statusChip(s){
+  var cls = "chip";
+  if (s === "In Used") cls += "";
+  else if (s === "Maintenance") cls += " amber";
+  else if (s === "Store Damaged" || s === "Out Of LC") cls += " bad";
+  else cls += " grey";
+  return '<span class="' + cls + '">' + esc(s) + "</span>";
+}
+function itemHtml(d){
+  var sub = [d.type, d.model].filter(Boolean).join(" · ");
+  var loc = [d.site, d.floor, d.room].filter(Boolean).join(" / ");
+  return '<div class="item" data-row="' + d.row + '">' +
+    '<div class="t">' + esc(sub || t("device")) + "</div>" +
+    '<div class="s">' + esc(d.serial || "—") + "</div>" +
+    '<div class="meta">' + statusChip(d.status || "—") +
+      (loc ? '<span class="chip grey">' + esc(loc) + "</span>" : "") +
+      (d.receiver ? '<span class="chip">' + esc(d.receiver) + "</span>" : "") +
+    "</div></div>";
+}
+function renderResults(){
+  $("results").innerHTML = results.map(itemHtml).join("");
+  Array.prototype.forEach.call($("results").querySelectorAll(".item"), function(el){
+    el.addEventListener("click", function(){ openDevice(Number(el.getAttribute("data-row"))); });
+  });
+}
+function doSearch(){
+  var params = { q: $("q").value.trim(), site: $("fSite").value, status: $("fStatus").value, limit: 100 };
+  $("searchInfo").innerHTML = '<span class="spin"></span> ' + esc(t("searching"));
+  api("search", params).then(function(r){
+    results = r.items;
+    renderResults();
+    $("searchInfo").textContent = r.total + " " + t("results") + (r.total > r.returned ? " · " + t("search").toLowerCase() + " " + r.returned : "");
+    setConn(true);
+  }).catch(function(e){
+    $("searchInfo").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+    setConn(false);
+  });
+}
+$("searchBtn").addEventListener("click", doSearch);
+$("q").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
+
+/* ---------- device ---------- */
+function openDevice(row){
+  setScreen("device");
+  $("deviceBody").innerHTML = '<div class="card"><span class="spin"></span> ' + esc(t("loading")) + "</div>";
+  api("device", { row: row }).then(function(r){
+    current = r;
+    renderDevice(r);
+    setConn(true);
+  }).catch(function(e){
+    $("deviceBody").innerHTML = '<div class="card"><div class="err">' + esc(e.message) + "</div></div>";
+  });
+}
+function fieldRow(label, value, ltr){
+  return '<div class="kv"><span class="k">' + esc(label) + '</span><span class="v' + (ltr ? " ltr" : "") + '">' + esc(value || "—") + "</span></div>";
+}
+function historyHtml(items){
+  if (!items || !items.length) return '<p class="note">' + esc(t("noHistory")) + "</p>";
+  var out = '<div class="tl">';
+  items.forEach(function(h){
+    var dt = h.timestamp ? new Date(h.timestamp) : null;
+    var when = dt ? dt.toLocaleString(lang === "ar" ? "ar-EG" : "en-GB", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
+    var label = h.field === "*" ? t("addBtn") : (T[h.field] ? t(h.field) : h.field);
+    var body = h.field === "*"
+      ? esc(h.new_value)
+      : esc(h.old_value || "—") + " → " + esc(h.new_value || "—");
+    out += '<div class="ev"><div class="h">' + esc(label) + ": " + body + "</div>" +
+      '<div class="m">' + esc(h.changed_by || "") + (h.note ? " · " + esc(h.note) : "") + "</div>" +
+      '<div class="d">' + esc(when) + "</div></div>";
+  });
+  return out + "</div>";
+}
+function renderDevice(r){
+  var d = r.record;
+  var html = '<div class="card">' +
+    '<h2>' + esc([d.type, d.model].filter(Boolean).join(" · ")) + "</h2>" +
+    '<div class="chips">' + statusChip(d.status || "—") + '<span class="chip grey">' + esc(d.inout || "—") + "</span></div>" +
+    fieldRow(t("serial"), d.serial, true) +
+    fieldRow(t("site"), d.site) + fieldRow(t("floor"), d.floor) + fieldRow(t("room"), d.room) +
+    fieldRow(t("dept"), d.dept) + fieldRow(t("receiver"), d.receiver) + fieldRow(t("comment"), d.comment) +
+    "</div>" +
+    '<div class="card"><h2>' + esc(t("history")) + "</h2>" + historyHtml(r.history) + "</div>" +
+    '<div class="card" id="editCard"><h2>' + esc(t("edit")) + "</h2>" +
+      '<div class="row"><div class="field"><label class="f">' + esc(t("status")) + '</label><select id="eStatus"></select></div>' +
+      '<div class="field"><label class="f">' + esc(t("inout")) + '</label><select id="eInout"></select></div></div>' +
+      '<div class="field"><label class="f">' + esc(t("site")) + '</label><select id="eSite"></select></div>' +
+      '<div class="row"><div class="field"><label class="f">' + esc(t("floor")) + '</label><input id="eFloor" list="dlFloor"></div>' +
+      '<div class="field"><label class="f">' + esc(t("room")) + '</label><input id="eRoom" list="dlRoom"></div></div>' +
+      '<div class="field"><label class="f">' + esc(t("dept")) + '</label><input id="eDept" list="dlDept"></div>' +
+      '<div class="field"><label class="f">' + esc(t("receiver")) + '</label><input id="eReceiver"></div>' +
+      '<div class="field"><label class="f">' + esc(t("comment")) + '</label><input id="eComment"></div>' +
+      '<div class="field"><label class="f">' + esc(t("note")) + '</label><input id="eNote"></div>' +
+      '<div id="editMsg"></div>' +
+      '<button class="primary" id="saveBtn">' + esc(t("save")) + "</button>" +
+    "</div>";
+  $("deviceBody").innerHTML = html;
+  fillSelect($("eStatus"), lists ? lists.status : [], false);
+  fillSelect($("eInout"), lists ? lists.inout : [], false);
+  fillSelect($("eSite"), lists ? lists.site : [], false);
+  $("eStatus").value = d.status || "";
+  $("eInout").value = d.inout || "";
+  $("eSite").value = d.site || "";
+  $("eFloor").value = d.floor || "";
+  $("eRoom").value = d.room || "";
+  $("eDept").value = d.dept || "";
+  $("eReceiver").value = d.receiver || "";
+  $("eComment").value = d.comment || "";
+  $("saveBtn").addEventListener("click", function(){
+    var body = {
+      row: d.row,
+      status: $("eStatus").value,
+      inout: $("eInout").value,
+      site: $("eSite").value,
+      floor: $("eFloor").value,
+      room: $("eRoom").value,
+      dept: $("eDept").value,
+      receiver: $("eReceiver").value,
+      comment: $("eComment").value,
+      note: $("eNote").value,
+      by: localStorage.getItem("aa_who") || "app"
+    };
+    $("editMsg").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+    api("update", null, body).then(function(res){
+      $("editMsg").innerHTML = '<div class="okmsg">' + esc(t("saved")) + "</div>";
+      current = null;
+      return api("device", { row: d.row });
+    }).then(function(r2){
+      current = r2; renderDevice(r2);
+      var m = $("editMsg");
+      if (m) m.innerHTML = '<div class="okmsg">' + esc(t("saved")) + "</div>";
+      results = [];
+    }).catch(function(e){
+      $("editMsg").innerHTML = '<div class="err">' + esc(t("saveFailed")) + ": " + esc(e.message) + "</div>";
+    });
+  });
+}
+
+/* ---------- add ---------- */
+$("addBtn").addEventListener("click", function(){
+  var body = {
+    type: $("aType").value, model: $("aModel").value, serial: $("aSerial").value,
+    site: $("aSite").value, floor: $("aFloor").value, room: $("aRoom").value,
+    dept: $("aDept").value, status: $("aStatus").value, inout: $("aInout").value,
+    receiver: $("aReceiver").value, comment: $("aComment").value,
+    by: localStorage.getItem("aa_who") || "app"
+  };
+  if (!body.type || !body.model || !body.site || !body.status || !body.inout) {
+    $("addMsg").innerHTML = '<div class="err">' + esc(t("fillRequired")) + "</div>";
+    return;
+  }
+  $("addMsg").innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("add", null, body).then(function(r){
+    $("addMsg").innerHTML = '<div class="okmsg">' + esc(t("added")) + "</div>";
+    ["aModel","aSerial","aFloor","aRoom","aDept","aReceiver","aComment"].forEach(function(id){ $(id).value = ""; });
+    openDevice(r.row);
+  }).catch(function(e){
+    $("addMsg").innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+  });
+});
+
+/* ---------- stats ---------- */
+function loadStats(){
+  var top = $("statsTop");
+  top.innerHTML = '<span class="spin"></span> ' + esc(t("loading"));
+  api("stats").then(function(r){
+    var missingRecv = r.missing.receiver;
+    top.innerHTML = '<h2>' + esc(t("total")) + '</h2><div class="stat"><span>' + esc(t("total")) + '</span><span class="n">' + r.rows + "</span></div>" +
+      '<div class="stat"><span>' + esc(t("missingReceiver")) + '</span><span class="n">' + missingRecv + "</span></div>";
+    var st = Object.keys(r.status).sort(function(a,b){ return r.status[b] - r.status[a]; });
+    var maxSt = Math.max.apply(null, st.map(function(k){ return r.status[k]; }).concat([1]));
+    $("statsStatus").innerHTML = st.map(function(k){
+      return '<div class="stat" data-status="' + esc(k) + '"><div style="flex:1"><div>' + esc(k) + '</div><div class="bar"><i style="width:' + Math.round(100 * r.status[k] / maxSt) + '%"></i></div></div><span class="n">' + r.status[k] + "</span></div>";
+    }).join("");
+    var sites = r.sites.slice();
+    var maxSite = Math.max.apply(null, sites.map(function(s){ return s.total; }).concat([1]));
+    $("statsSites").innerHTML = sites.map(function(s){
+      return '<div class="stat" data-site="' + esc(s.site) + '"><div style="flex:1"><div>' + esc(s.site) + '</div><div class="bar"><i style="width:' + Math.round(100 * s.total / maxSite) + '%"></i></div></div><span class="n">' + s.total + "</span></div>";
+    }).join("");
+    $("statsMissing").innerHTML =
+      '<div class="stat"><span>' + esc(t("missingReceiver")) + '</span><span class="n">' + r.missing.receiver + "</span></div>" +
+      '<div class="stat"><span>' + esc(t("missingSerial")) + '</span><span class="n">' + r.missing.serial + "</span></div>" +
+      '<div class="stat"><span>' + esc(t("missingRoom")) + '</span><span class="n">' + r.missing.room + "</span></div>" +
+      '<div class="stat"><span>' + esc(t("missingDept")) + '</span><span class="n">' + r.missing.dept + "</span></div>" +
+      '<div class="stat"><span>' + esc(t("missingFloor")) + '</span><span class="n">' + r.missing.floor + "</span></div>";
+    Array.prototype.forEach.call($("statsSites").querySelectorAll("[data-site]"), function(el){
+      el.addEventListener("click", function(){
+        $("fSite").value = el.getAttribute("data-site");
+        $("q").value = ""; $("fStatus").value = "";
+        setScreen("search"); doSearch();
+      });
+    });
+    Array.prototype.forEach.call($("statsStatus").querySelectorAll("[data-status]"), function(el){
+      el.addEventListener("click", function(){
+        $("fStatus").value = el.getAttribute("data-status");
+        $("fSite").value = ""; $("q").value = "";
+        setScreen("search"); doSearch();
+      });
+    });
+    setConn(true);
+  }).catch(function(e){
+    top.innerHTML = '<div class="err">' + esc(e.message) + "</div>";
+    setConn(false);
+  });
+}
+
+/* ---------- nav ---------- */
+Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
+  b.addEventListener("click", function(){
+    var tab = b.getAttribute("data-tab");
+    setScreen(tab);
+    if (tab === "stats") loadStats();
+  });
+});
+$("langBtn").addEventListener("click", function(){
+  lang = lang === "ar" ? "en" : "ar";
+  localStorage.setItem("aa_lang", lang);
+  applyLang();
+});
+$("connBtn").addEventListener("click", function(){
+  if (!cfg) { setScreen("setup"); return; }
+  setConn(false);
+  loadLists().then(function(){ setConn(true); }).catch(function(){ setConn(false); });
+});
+
+boot();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+</script>
+</body>
+</html>
